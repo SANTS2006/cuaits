@@ -1,3 +1,4 @@
+import { DEPARTMENT } from "../lib/constants";
 import { useConfirm } from "../components/ConfirmDialog";
 /** Executives keep the list of study programs that students choose from. */
 import { useCallback, useEffect, useState } from "react";
@@ -6,7 +7,7 @@ import { FaEdit, FaGraduationCap, FaPlus, FaTrash } from "../lib/icons";
 import { PageLoader } from "../components/Loaders";
 import { Badge, Button, DataTable, EmptyState, Input, Modal, PageHeader, Select, useToast } from "../components/UI";
 
-const blank = { name: "", code: "", department: "", active: true };
+const blank = { name: "", code: "", department: DEPARTMENT, active: true };
 
 export default function AdminPrograms() {
   const confirm = useConfirm();
@@ -50,12 +51,12 @@ export default function AdminPrograms() {
           rows={items}
           fields={[
             { label: "Program", get: (r) => r.name }, { label: "Code", get: (r) => r.code },
-            { label: "Department", filter: true, get: (r) => r.department }, { label: "Status", filter: true, get: status },
+            { label: "Department", filter: true, get: (r) => r.department || DEPARTMENT }, { label: "Status", filter: true, get: status },
           ]}
           columns={[
             { header: "Program", cell: (r) => <strong>{r.name}</strong> },
             { header: "Code", cell: (r) => r.code || "—" },
-            { header: "Department", cell: (r) => r.department || "—" },
+            { header: "Department", cell: (r) => r.department || DEPARTMENT },
             { header: "Status", cell: (r) => <Badge variant={r.active ? "success" : "default"}>{status(r)}</Badge> },
             { header: "", cell: (r) => <span className="row-actions"><Button size="sm" variant="outline" icon={<FaEdit />} onClick={() => setForm({ ...blank, ...r })}>Edit</Button><button type="button" className="icon-btn danger" onClick={() => remove(r)} aria-label={`Delete ${r.name}`}><FaTrash /></button></span> },
           ]}

@@ -14,7 +14,9 @@ export const DEFAULT_FORMS = {
     title: 'CUAITS Membership Registration Form',
     price: 80,
     fields: [
-      core('fullName', 'Full name', 'text'),
+      core('firstName', 'First name', 'text'),
+      core('middleName', 'Middle name', 'text', { required: false }),
+      core('surname', 'Surname', 'text'),
       core('sex', 'Sex', 'select', { options: ['Male', 'Female'] }),
       field('maritalStatus', 'Marital status', 'select', { options: ['Single', 'Married'] }),
       field('dateOfBirth', 'Date of birth', 'date'),
@@ -22,16 +24,16 @@ export const DEFAULT_FORMS = {
       field('religion', 'Religion', 'text'),
       core('studentId', 'Student ID number', 'text'),
       core('programme', 'Program', 'text'),
+      field('yearOfAdmission', 'Year of admission', 'number'),
       core('universityEmail', 'University email', 'email'),
       core('level', 'Level', 'select', { options: ['1', '2', '3', '4'] }),
       field('modeOfStudy', 'Mode of study', 'select', { options: ['Full-time', 'Part-time'] }),
       field('phone', 'Phone number', 'phone'),
       field('alternativePhone', 'Alternative phone number', 'phone', { required: false }),
-      field('otherEmail', 'Other university email', 'email', { required: false }),
       field('address', 'Residential address', 'textarea'),
-      field('nextOfKinName', 'Next of kin name', 'text'),
-      field('nextOfKinRelationship', 'Relationship to next of kin', 'text'),
-      field('nextOfKinPhone', 'Next of kin phone number', 'phone'),
+      field('nextOfKinName', 'Emergency contact name', 'text'),
+      field('nextOfKinRelationship', 'Relationship to emergency contact', 'text'),
+      field('nextOfKinPhone', 'Emergency contact phone number', 'phone'),
       field('interests', 'Areas of interest', 'multiselect', { options: [] }),
       field('skills', 'Skills', 'textarea'),
       field('motivation', 'Why do you want to join CUAITS?', 'textarea'),
@@ -61,9 +63,34 @@ export const DEFAULT_FORMS = {
 export const activePrograms = async () => (await store.all('programs')).filter((p) => p.active !== false).map((p) => p.name);
 export const PROGRAM_MESSAGE = 'Choose your program from the list.';
 
+/** Brings a form saved by an earlier version up to the current built-in fields. */
+function upgrade(form) {
+  if (form.key !== 'membership') return form;
+  const defaults = DEFAULT_FORMS.membership.fields;
+  const pick = (id) => defaults.find((f) => f.id === id);
+  let fields = form.fields.filter((f) => f.id !== 'otherEmail');
+  if (!fields.some((f) => f.id === 'firstName')) {
+    const at = Math.max(0, fields.findIndex((f) => f.id === 'fullName'));
+    fields = fields.filter((f) => f.id !== 'fullName');
+    fields.splice(at, 0, pick('firstName'), pick('middleName'), pick('surname'));
+  }
+  if (!fields.some((f) => f.id === 'yearOfAdmission')) {
+    const at = fields.findIndex((f) => f.id === 'universityEmail');
+    fields.splice(at < 0 ? fields.length : at, 0, pick('yearOfAdmission'));
+  }
+  return { ...form, fields: fields.map((f) => (/next of kin/i.test(f.label) && pick(f.id) ? { ...f, label: pick(f.id).label } : f)) };
+}
+
 export async function getForm(key) {
   const saved = await store.find('formDefinitions', (item) => item.key === key);
-  return saved || DEFAULT_FORMS[key];
+  return upgrade(saved || DEFAULT_FORMS[key]);
+}
+
+/** The expiry date printed on ID cards unless a member has their own. */
+export async function saveCardExpiry(expiryDate) {
+  const saved = await store.find('formDefinitions', (item) => item.key === 'idCard');
+  if (saved) return store.update('formDefinitions', saved._id, { expiryDate });
+  return store.insert('formDefinitions', { ...DEFAULT_FORMS.idCard, expiryDate });
 }
 
 export async function saveForm(key, values) {

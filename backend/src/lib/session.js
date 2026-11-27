@@ -38,6 +38,8 @@ const requireType = (type, key, message) => async (req, res, next) => {
 
 export const auth = requireType('admin', 'admin', 'Authentication required.');
 export const studentAuth = requireType('student', 'student', 'Student authentication required.');
+export const superAdminOnly = (req, res, next) => (req.admin?.role === 'super-admin'
+  ? next() : res.status(403).json({ message: 'Only the president account can do this.' }));
 /** Voting is open to students and executives. */
 export const voterAuth = async (req, res, next) => {
   try {

@@ -1,3 +1,4 @@
+import { DownloadPanel } from "./DownloadPanel";
 import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useState } from "react";
 import { api, mediaUrl } from "../lib/api";
@@ -19,7 +20,8 @@ const yearLabel = (level) => {
   return `year ${level}`;
 };
 
-const expiryDate = (academicYear) => {
+const expiryDate = (academicYear, chosen) => {
+  if (chosen) return chosen.split("-").reverse().join("/");
   const end = String(academicYear || "").split("/")[1];
   return end ? `31/07/${end}` : "— / — / 20—";
 };
@@ -69,7 +71,7 @@ export function MemberIdCard({ student, definition: given, actions = false }) {
     return <TemplateSheet template={current.template} values={sheetValues(student || {}, current)} kind="idCard" actions={actions} filename={`cuaits-id-${studentId || "card"}`} />;
   }
 
-  return (
+  const face = (
     <article className="id-card-print" aria-label="Official CUAITS ID card">
       <div className="id-face id-face-front">
         <div className="id-front-top">
@@ -114,10 +116,12 @@ export function MemberIdCard({ student, definition: given, actions = false }) {
             <li>Non-transferable.</li>
             <li>If found, kindly return to IT society office.</li>
           </ul>
-          {yearShown && <p className="id-back-expiry">Expiry Date {expiryDate(academicYear)}</p>}
+          {(yearShown || card.expiryDate || current.expiryDate) && <p className="id-back-expiry">Expiry Date {expiryDate(academicYear, card.expiryDate || current.expiryDate)}</p>}
         </div>
         <footer className="id-face-foot id-face-foot-back">OFFICIAL CUAITS ID CARD</footer>
       </div>
     </article>
   );
+  if (!actions) return face;
+  return <DownloadPanel filename={`cuaits-id-${studentId || "card"}`} label="Download ID card (PDF)" widthMm={100} className="download-card">{face}</DownloadPanel>;
 }

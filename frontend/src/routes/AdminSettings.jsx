@@ -1,3 +1,4 @@
+import { EmailCard } from "../components/AccountCards";
 /** Executive profile: picture, name, student ID, phone and password. */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FaCamera, FaTrash } from "../lib/icons";
@@ -82,12 +83,12 @@ export default function AdminSettings() {
               <Input id="me-name" label="Full name" required maxLength={100} value={form.name} onChange={set("name")} />
               <Input id="me-student" label="Student ID" maxLength={100} value={form.studentId} onChange={set("studentId")} />
               <Input id="me-phone" label="Phone number" type="tel" value={form.phone} onChange={set("phone")} />
-              <Input id="me-email" label="Email" disabled value={admin.email || ""} />
+              <Input id="me-email" label="Email" disabled value={getUser("admin")?.email || admin.email || ""} hint="Use “Change email” to update it." />
               <div><Button type="submit" loading={saving}>Save profile</Button></div>
             </form>
           </Card>
         </div>
-        <div className="col-lg-6"><PasswordCard /></div>
+        <div className="col-lg-6 d-grid gap-3 align-content-start"><EmailCard /><PasswordCard /></div>
       </div>
     </>
   );

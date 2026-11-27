@@ -1,3 +1,4 @@
+import { isDrawnSignature } from "./constants";
 /** Data and export helpers for picture templates (registration form and ID card). */
 import { API_URL } from "./api";
 import { anyToken } from "./session";
@@ -19,7 +20,8 @@ export function placeableFields(definition, key) {
   return [...own, ...extra];
 }
 
-const expiry = (academicYear) => {
+const expiry = (academicYear, chosen) => {
+  if (chosen) return chosen.split("-").reverse().join("/");
   const end = String(academicYear || "").split("/")[1];
   return end ? `31/07/${end}` : "";
 };
@@ -43,17 +45,17 @@ export function sheetValues(student = {}, definition, overrides = {}) {
     officialPosition: official.position || "",
     officialSignature: official.signature || "",
     officialDate: official.date || "",
-    expiryDate: expiry(values.academicYear),
+    expiryDate: expiry(values.academicYear, card.expiryDate || definition?.expiryDate),
     qr: memberNumber ? `${window.location.origin}/verify/${encodeURIComponent(memberNumber)}` : "",
     ...overrides,
   };
 }
 
 export const SAMPLE_STUDENT = {
-  fullName: "Aminata Sample Kamara", sex: "Female", maritalStatus: "Single", dateOfBirth: "2003-05-14", nationality: "Sierra Leonean",
+  fullName: "Aminata Sample Kamara", firstName: "Aminata", middleName: "Sample", surname: "Kamara", yearOfAdmission: "2024", sex: "Female", maritalStatus: "Single", dateOfBirth: "2003-05-14", nationality: "Sierra Leonean",
   religion: "Christianity", studentId: "CU-2024-0001", programme: "BSc Information Technology", level: "2", modeOfStudy: "Full-time",
   universityEmail: "aminata.kamara@central.edu.sl", phone: "+232 76 000 000", alternativePhone: "+232 77 000 000",
-  otherEmail: "a.kamara@central.edu.sl", address: "12 Campus Road, Mile 91", nextOfKinName: "Mohamed Kamara",
+  address: "12 Campus Road, Mile 91", nextOfKinName: "Mohamed Kamara",
   nextOfKinRelationship: "Brother", nextOfKinPhone: "+232 78 000 000", interests: ["Web Development", "Cybersecurity"],
   skills: "JavaScript, networking", motivation: "I want to learn and serve the IT student community.",
   signature: "Aminata Kamara", declarationDate: "2026-09-01", academicYear: "2026/2027", position: "Member",
@@ -119,6 +121,10 @@ export async function downloadSheet(template, values, root, filename) {
         const scale = Math.max(w / photo.naturalWidth, h / photo.naturalHeight);
         const [sw, sh] = [w / scale, h / scale];
         context.drawImage(photo, (photo.naturalWidth - sw) / 2, (photo.naturalHeight - sh) / 2, sw, sh, x, y, w, h);
+      } else if (isDrawnSignature(values[item.field])) {
+        const drawn = await loadImage(values[item.field]);
+        const scale = Math.min(w / drawn.naturalWidth, h / drawn.naturalHeight);
+        context.drawImage(drawn, x, y + (h - drawn.naturalHeight * scale) / 2, drawn.naturalWidth * scale, drawn.naturalHeight * scale);
       } else if (item.field === "qr") {
         const code = root?.querySelector("canvas");
         const side = Math.min(w, h);

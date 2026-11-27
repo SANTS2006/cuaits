@@ -19,6 +19,8 @@ import AdminSettings from "./routes/AdminSettings";
 import { AdminElections, AdminElectionDetail } from "./routes/AdminElections";
 import { StudentElections, VotePage } from "./routes/Voting";
 import AdminPrograms from "./routes/AdminPrograms";
+import AdminPayments from "./routes/AdminPayments";
+import PaymentSuccess from "./routes/PaymentSuccess";
 import AdminAuditLogs from "./routes/AdminAuditLogs";
 import { useVisitLog } from "./lib/visits";
 import { useFormValidation } from "./lib/formValidation";
@@ -71,6 +73,7 @@ function App() {
         <Route path="settings" element={<AdminSettings />} />
         <Route path="audit-logs" element={<AdminAuditLogs />} />
         <Route path="programs" element={<AdminPrograms />} />
+        <Route path="payments" element={<AdminPayments />} />
         <Route path="elections" element={<AdminElections />} />
         <Route path="elections/:id" element={<AdminElectionDetail />} />
         <Route path="notifications" element={<NotificationsPage />} />
@@ -82,6 +85,7 @@ function App() {
     </Route>
     <Route element={<RequireStudent />}>
       <Route path="complete-profile" element={<CompleteProfile />} />
+      <Route path="payment/success" element={<PaymentSuccess />} />
       <Route path="dashboard" element={<StudentLayout />}>
         <Route index element={<StudentOverview />} />
         <Route path="events" element={<StudentEvents />} />

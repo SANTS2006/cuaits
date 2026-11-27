@@ -615,3 +615,100 @@ select.ui-select, .table-filter select { appearance: none; padding-right: 2.4rem
 .election-card-button.is-primary:hover { filter: brightness(1.15); }
 .election-card-button svg { transition: translate 150ms; }
 .election-card-button:hover svg { translate: 3px 0; }
+
+/* ---------- Dropdown: floating list ---------- */
+.select-menu-popup { position: fixed; right: auto; top: auto; z-index: 2100; display: flex; flex-direction: column; overflow: hidden; }
+.select-menu-popup ul { flex: 1; min-height: 0; max-height: none; }
+.login-page .select-menu { margin-bottom: 22px; }
+.login-page .select-menu .field-error { margin-bottom: 0; }
+
+/* ---------- Registration form: always a clearly readable white sheet ---------- */
+.paper-form { color-scheme: light; }
+.paper-form .paper-line input, .paper-form .paper-line select { color: #000 !important; -webkit-text-fill-color: #000; font-weight: 600; }
+.paper-form ::placeholder { color: #5b5b6b !important; -webkit-text-fill-color: #5b5b6b; opacity: 1; font-weight: 400; }
+.paper-form .paper-area textarea, [data-theme="dark"] .paper-form .paper-area textarea {
+  color: #fff !important; -webkit-text-fill-color: #fff; background-color: #23233a; border-radius: 10px; padding: 0 12px; font-weight: 500; caret-color: #fff;
+  background-image: repeating-linear-gradient(to bottom, transparent, transparent 27px, rgba(255, 255, 255, 0.28) 28px);
+}
+.paper-form .paper-area textarea::placeholder { color: #d4d4e4 !important; -webkit-text-fill-color: #d4d4e4; }
+.paper-form .paper-line select { appearance: auto; }
+.paper-form .ui-badge, [data-theme="dark"] .paper-form :is(.ui-badge, .ui-badge span) { background: #fdf0c8 !important; color: #5c3d00 !important; border: 1px solid #b98900; }
+.paper-form .ui-btn-outline, [data-theme="dark"] .paper-form :is(.ui-btn-outline, .ui-btn-outline span) { color: #1b1b29 !important; border-color: #8a8aa0; background: #fff; }
+
+/* Date and time pickers: a visible calendar icon in both themes. */
+input::-webkit-calendar-picker-indicator { width: 20px; height: 20px; opacity: 1; cursor: pointer; }
+[data-theme="dark"] input::-webkit-calendar-picker-indicator { filter: invert(1) brightness(1.6); }
+.paper-form input::-webkit-calendar-picker-indicator, [data-theme="dark"] .paper-form input::-webkit-calendar-picker-indicator { filter: none; padding: 3px; border-radius: 6px; background-color: #fdf0c8; }
+
+/* ---------- Passport photo: a fixed box that stays inside the form header ---------- */
+.cuaits-paper-head { grid-template-columns: 72px minmax(0, 1fr) 132px; }
+.paper-photo-drop { width: 132px; justify-self: end; }
+.paper-photo-drop .file-drop-zone { position: relative; height: 160px; min-height: 0; overflow: hidden; border-radius: 10px; }
+.paper-photo-drop .file-drop-zone:has(img) { padding: 0; border-style: solid; }
+.paper-photo-drop .file-drop-zone:has(img) .file-drop-art { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 0; box-shadow: none; }
+.paper-photo-drop .file-drop-zone:has(img) .file-drop-text { position: absolute; left: 0; right: 0; bottom: 0; display: block; padding: 4px; background: rgba(0, 0, 0, 0.65); }
+.paper-photo-drop .file-drop-zone:has(img) .file-drop-text small { display: none; }
+.paper-photo-drop .file-drop-zone:has(img) .file-drop-text strong { font-size: 0; }
+.paper-photo-drop .file-drop-zone:has(img) .file-drop-text strong::after { content: "Change photo"; font-size: 0.75rem; }
+.paper-form .paper-photo-drop .file-drop-zone:has(img) .file-drop-text strong, [data-theme="dark"] .paper-form .paper-photo-drop .file-drop-zone:has(img) .file-drop-text strong { color: #fff !important; }
+.paper-photo-drop .file-drop-remove { justify-self: center; }
+.cuaits-paper-photo { width: 132px; height: 160px; justify-self: end; }
+@media (max-width: 560px) { .cuaits-paper-head { grid-template-columns: 52px minmax(0, 1fr) 100px; } .paper-photo-drop, .cuaits-paper-photo { width: 100px; } .paper-photo-drop .file-drop-zone, .cuaits-paper-photo { height: 125px; } .cuaits-paper-logo { width: 52px; height: 52px; } }
+
+/* ---------- Signature ---------- */
+.signature { display: grid; gap: 6px; margin: 10px 0 14px; }
+.signature-label { font-size: 15px; font-weight: 700; }
+.signature-box { position: relative; width: min(520px, 100%); border: 2px dashed #6b6b85; border-radius: 12px; background: #fff; }
+.signature-box canvas { display: block; width: 100%; height: auto; aspect-ratio: 10 / 3; touch-action: none; cursor: crosshair; }
+.signature-hint { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 7px; padding: 8px; color: #55556a; font-size: 0.85rem; text-align: center; pointer-events: none; }
+.signature-clear { display: inline-flex; align-items: center; gap: 6px; justify-self: start; padding: 6px 12px; border: 1px solid #8a8aa0; border-radius: 9px; background: #fff; color: #1b1b29; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
+.signature-clear:disabled { opacity: 0.45; cursor: not-allowed; }
+.paper-form .signature-clear, [data-theme="dark"] .paper-form :is(.signature-clear, .signature-hint, .signature-label, .signature-view span) { color: #1b1b29 !important; }
+.signature-readonly { grid-template-columns: auto 1fr; align-items: end; }
+.signature-view { display: flex; align-items: flex-end; min-height: 48px; border-bottom: 1px solid #333; }
+.signature-view img { max-width: 260px; max-height: 70px; }
+.student-signature { max-width: 220px; max-height: 70px; padding: 4px; border-radius: 8px; background: #fff; }
+.sheet-signature { width: 100%; height: 100%; object-fit: contain; }
+
+/* ---------- Downloads: inputs print as plain text while the PDF is made ---------- */
+.download-panel { display: grid; gap: 12px; }
+.download-target { min-width: 0; }
+.download-card .download-target { display: grid; justify-items: center; }
+.is-exporting { box-shadow: none !important; }
+.is-exporting ::placeholder { color: transparent !important; -webkit-text-fill-color: transparent; }
+
+/* ---------- Payment result ---------- */
+.payment-result { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; }
+.payment-result-card { display: grid; justify-items: center; gap: 12px; width: min(480px, 100%); padding: 36px 28px; border: 1px solid var(--border); border-radius: 24px; background: var(--surface); box-shadow: 0 30px 70px -35px rgba(40, 28, 89, 0.6); text-align: center; }
+.payment-result-card h1 { margin: 0; font-size: 1.6rem; font-weight: 800; }
+.payment-result-card p { margin: 0; }
+.payment-result-icon { display: grid; place-items: center; width: 84px; height: 84px; border-radius: 50%; }
+.payment-result-icon.is-success { background: rgba(5, 150, 105, 0.15); color: #059669; }
+.payment-result-icon.is-waiting { background: rgba(217, 119, 6, 0.15); color: #d97706; }
+.payment-result-card dl { margin: 0; padding: 12px 18px; border-radius: 14px; background: var(--surface-muted); }
+.payment-result-card dd { margin: 0; font-weight: 800; }
+.payment-result-back { font-size: 0.9rem; }
+
+/* ---------- Funds ---------- */
+.fund-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.fund-tiles > div { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 12px; padding: 16px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); }
+.fund-tiles span { grid-row: span 2; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 13px; background: rgba(91, 66, 190, 0.14); color: var(--primary-500); }
+.fund-tiles strong { font-size: 1.2rem; overflow-wrap: anywhere; }
+.fund-tiles small { color: var(--text-secondary); font-weight: 600; }
+.number-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.number-list li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 14px; }
+.number-list li > span { display: grid; }
+.mono { font-family: ui-monospace, monospace; font-size: 0.8rem; overflow-wrap: anywhere; }
+.student-details-actions { margin-left: auto; }
+
+/* ---------- Clear status labels in both themes ---------- */
+.ui-badge { font-weight: 700; }
+.ui-badge-success, .ui-badge-active, .ui-badge-paid, .ui-badge-resolved, .ui-badge-fulfilled { background: #d8f5e6 !important; color: #05603a !important; }
+.ui-badge-pending, .ui-badge-in-review, .ui-badge-warning, .ui-badge-new { background: #fdefc3 !important; color: #6b4700 !important; }
+.ui-badge-open, .ui-badge-danger, .ui-badge-failed { background: #fde1de !important; color: #97180c !important; }
+.ui-badge-default, .ui-badge-none, .ui-badge-read, .ui-badge-closed, .ui-badge-cancelled, .ui-badge-refunded { background: #e6e7ee !important; color: #20212e !important; }
+.ui-badge-primary { background: #e6e0fb !important; color: #2f1f78 !important; }
+.ui-badge span, [data-theme="dark"] .ui-badge span { color: inherit !important; }
+.ui-field-hint { color: var(--text-secondary); }
+.ui-input::placeholder, .ui-textarea::placeholder { color: var(--gray-400); opacity: 1; }
+[data-theme="dark"] .ui-datatable :is(td, td div, td span:not(.ui-badge), th) { color: #fff; }

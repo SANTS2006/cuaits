@@ -10,6 +10,8 @@ import { fileURLToPath } from 'node:url';
 import { studentView } from './lib/members.js';
 import { appUrl } from './lib/mailer.js';
 import electionRoutes from './routes/elections.js';
+import accountRoutes from './routes/accounts.js';
+import paymentRoutes from './routes/payments.js';
 import auditRoutes, { auditTrail } from './services/audit.js';
 import authRoutes from './routes/auth.js';
 import contentRoutes from './routes/content.js';
@@ -83,6 +85,8 @@ app.get('/health', (req, res) => res.json({ ok: true, service: 'cuaits' }));
 
 app.use('/api/v1', auditRoutes());
 app.use('/api/v1', electionRoutes());
+app.use('/api/v1', accountRoutes());
+app.use('/api/v1', paymentRoutes());
 app.use('/api/v1/auth', authRoutes({ studentView, notify }));
 app.use('/api/v1/notifications', notificationRoutes());
 app.use('/api/v1', contentRoutes());
@@ -92,6 +96,8 @@ app.use('/api/v1', adminModuleRoutes({ studentView }));
 app.use('/api', (req, res) => res.status(404).json({ message: 'Not found.' }));
 
 app.use(siteRoutes({ appUrl }));
+// Monime sends the browser back to success and cancel pages with a form POST. Reload them as a GET.
+app.post(/^\/(?:payment|dashboard|shop)(?:\/|$)/, (req, res) => res.redirect(303, /^\/(?![/\\])/.test(req.originalUrl) ? req.originalUrl : '/'));
 if (existsSync(clientDir)) {
   // The built frontend is served by this server (single-service deployment).
   app.use('/assets', express.static(join(clientDir, 'assets'), { immutable: true, maxAge: '1y', fallthrough: false }));

@@ -1,3 +1,4 @@
+import { isDrawnSignature } from "../lib/constants";
 import { FileDrop } from "../components/FileDrop";
 import { FaGraduationCap } from "../lib/icons";
 import { ExportBar, FilterBar, useTableTools } from "../components/TableTools";
@@ -16,7 +17,7 @@ import { GoogleSignIn } from "../components/GoogleSignIn";
 import { MemberIdCard } from "../components/MemberIdCard";
 import { NotificationBell } from "../components/NotificationBell";
 import { ThemeToggle } from "../lib/theme";
-import { CuaitsPaperForm, formFromStudent } from "./Membership";
+import { CuaitsPaperForm, RegistrationDocument, formFromStudent } from "./Membership";
 import { Avatar, PasswordCard, SidebarBrand, SidebarProfile, TopbarLogo, useLogout } from "../components/ConsoleParts";
 import { LogoutOverlay } from "../components/Loaders";
 import { AudiencePicker, EventRegistrationEditor, OrdersSummary } from "./AdminModules";
@@ -447,6 +448,7 @@ const sidebarNav = [
   { section: "Shop and finance" },
   { to: "/admin/products", label: "Products", icon: <FaShoppingBag />, key: "products" },
   { to: "/admin/orders", label: "Orders", icon: <FaBox />, key: "orders", badgeFrom: "orders" },
+  { to: "/admin/payments", label: "Payments and funds", icon: <FaHandHoldingUsd />, key: "payments" },
   { to: "/admin/contributions", label: "Contributions", icon: <FaHandHoldingUsd />, key: "contributions" },
   { to: "/admin/records", label: "Records", icon: <FaFolderOpen />, key: "records" },
   { section: "Inbox" },
@@ -560,7 +562,7 @@ const resourceMeta = {
     fields: [
       { key: "name",          label: "Product name", required: true },
       { key: "category",      label: "Category",     required: true },
-      { key: "price",         label: "Price (Le)",   required: true,  type: "number" },
+      { key: "price",         label: "Price (SLE)",   required: true,  type: "number" },
       { key: "stock",         label: "Quantity available", required: true,  type: "number" },
       { key: "availability",  label: "Visibility",   required: true,  select: true, options: [
         { value: "available", label: "On sale in the shop" },
@@ -620,7 +622,7 @@ function useTableColumns({ handlers }) {
         </div>
       ) },
       { header: "Category", accessor: "category", width: "14%", cell: (r) => <Badge variant="primary">{r.category}</Badge> },
-      { header: "Price", accessor: "price", width: "14%", cell: (r) => `Le ${Number(r.price || 0).toLocaleString()}` },
+      { header: "Price", accessor: "price", width: "14%", cell: (r) => `SLE ${Number(r.price || 0).toLocaleString()}` },
       { header: "Qty available", accessor: "stock", width: "12%" },
       { header: "Status", accessor: "availability", width: "14%", cell: (r) => <Badge variant={r.availability === "hidden" ? "default" : "success"}>{r.availability === "hidden" ? "Hidden" : "Available"}</Badge> },
       { header: "Actions", minWidth: 72, className: "ui-td-actions", cell: (r) => handlers(r) },
@@ -993,7 +995,7 @@ function PaymentConfirmModal({ open, row, kind, saving, onClose, onConfirm }) {
   if (!row) return null;
   const cancelled = checkoutWasCancelled(row);
   const completed = checkoutCompleted(row);
-  const amount = `Le ${Number(row.amount || 0).toLocaleString()}`;
+  const amount = `SLE ${Number(row.amount || 0).toLocaleString()}`;
   return (
     <Modal
       open={open}
@@ -1063,14 +1065,14 @@ const resourceFields = (meta) => meta.fields.filter((f) => !f.file && !f.custom 
 
 const ORDER_FIELDS = [
   plain("Receipt", "receipt"), plain("Student", "studentName"), plain("Email", "studentEmail"), plain("Student ID", "studentId"),
-  plain("Product", "productName", true), plain("Quantity", "quantity"), { label: "Amount (Le)", get: (r) => Number(r.amount || 0) },
+  plain("Product", "productName", true), plain("Quantity", "quantity"), { label: "Amount (SLE)", get: (r) => Number(r.amount || 0) },
   { label: "Payment method", filter: true, get: (r) => paymentLabel(r.paymentMethod) }, plain("Monime", "monimeStatus", true),
   plain("Status", "status", true), dateField("Ordered", "createdAt"), dateField("Paid", "paidAt"),
 ];
 const FEE_FIELDS = [
   plain("Receipt", "receipt"), plain("Student", "studentName"), plain("Email", "studentEmail"), plain("Student ID", "studentId"),
   { label: "Payment for", filter: true, get: (r) => (r.purpose === "idCard" ? "ID card" : "Registration form") },
-  { label: "Amount (Le)", get: (r) => Number(r.amount || 0) }, plain("Monime", "monimeStatus", true), plain("Status", "status", true),
+  { label: "Amount (SLE)", get: (r) => Number(r.amount || 0) }, plain("Monime", "monimeStatus", true), plain("Status", "status", true),
   { label: "Progress", filter: true, get: (r) => formFeeProgress(r).label }, plain("Confirmed by", "confirmedBy"),
   dateField("Created", "createdAt"), dateField("Paid", "paidAt"),
 ];
@@ -1148,7 +1150,7 @@ export function AdminOrders() {
               { header: "Receipt", accessor: "receipt", width: "12%", cell: (r) => <strong>{r.receipt}</strong> },
               { header: "Student", accessor: "studentName", width: "20%", cell: (r) => <>{r.studentName}<div className="text-muted" style={{ fontSize: 12 }}>{r.studentEmail || r.studentId}</div></> },
               { header: "Product", accessor: "productName", width: "16%", cell: (r) => <>{r.productName}<div className="text-muted" style={{ fontSize: 12 }}>{paymentLabel(r.paymentMethod)}</div></> },
-              { header: "Amount", accessor: "amount", width: "10%", cell: (r) => `Le ${Number(r.amount || 0).toLocaleString()}` },
+              { header: "Amount", accessor: "amount", width: "10%", cell: (r) => `SLE ${Number(r.amount || 0).toLocaleString()}` },
               { header: "Paid", accessor: "paidAt", width: "10%", cell: (r) => r.paidAt ? new Date(r.paidAt).toLocaleDateString() : "—" },
               { header: "Monime", accessor: "monimeStatus", width: "12%", cell: (r) => checkoutWasCancelled(r) ? "Cancelled" : (checkoutCompleted(r) ? "Completed" : (r.monimeStatus || "—")) },
               { header: "Status", accessor: "status", width: "10%", cell: (r) => <Badge variant={r.status}>{r.status}</Badge> },
@@ -1256,7 +1258,7 @@ export function AdminFormFees() {
             columns={[
               { header: "Receipt", accessor: "receipt", width: "12%", cell: (r) => <strong>{r.receipt}</strong> },
               { header: "Student", accessor: "studentName", width: "20%", cell: (r) => <>{r.studentName}<div className="text-muted" style={{ fontSize: 12 }}>{r.studentEmail || r.studentId}</div></> },
-              { header: "Amount", accessor: "amount", width: "10%", cell: (r) => `Le ${Number(r.amount || 0).toLocaleString()}` },
+              { header: "Amount", accessor: "amount", width: "10%", cell: (r) => `SLE ${Number(r.amount || 0).toLocaleString()}` },
               { header: "Paid", accessor: "paidAt", width: "10%", cell: (r) => r.paidAt ? new Date(r.paidAt).toLocaleDateString() : "—" },
               { header: "Monime", accessor: "monimeStatus", width: "12%", cell: (r) => checkoutWasCancelled(r) ? "Cancelled" : (checkoutCompleted(r) ? "Completed" : (r.monimeStatus || "—")) },
               { header: "Progress", minWidth: 120, cell: (r) => { const p = formFeeProgress(r); return <Badge variant={p.variant}>{p.label}</Badge>; } },
@@ -1276,7 +1278,7 @@ export function AdminFormFees() {
             allRows={items}
             name="form-payments"
             fields={FEE_FIELDS}
-            empty={<EmptyState icon={<FaIdCard />} title={status === "paid" ? "No paid students yet" : "No form payments in this view"} description="When a student pays Le 80 and you confirm the full payment, they remain on the Paid list. Cancelled checkouts never appear as paid." />}
+            empty={<EmptyState icon={<FaIdCard />} title={status === "paid" ? "No paid students yet" : "No form payments in this view"} description="When a student pays the fee and you confirm the full payment, they remain on the Paid list. Cancelled checkouts never appear as paid." />}
           />
         </>
       )}
@@ -1333,13 +1335,29 @@ export function AdminIdCards() {
       memberNumber: row.memberNumber || row.officialUse?.memberNumber || "",
       approvedBy: row.officialUse?.approvedBy || approvedBy,
       position: row.officialUse?.position || "",
-      signature: row.officialUse?.signature || "",
+      signature: isDrawnSignature(row.officialUse?.signature) ? row.officialUse.signature : "",
       date: row.officialUse?.date || "",
     });
     setReview(row);
   };
 
   const setOfficialField = (name, value) => setOfficial((prev) => ({ ...prev, [name]: value }));
+
+  const [expiring, setExpiring] = useState(null);
+  const saveExpiry = async (event) => {
+    event.preventDefault();
+    setSaving(expiring.id);
+    try {
+      await api(`/members/${expiring.id}/expiry`, { method: "PATCH", body: JSON.stringify({ expiryDate: expiring.date }) });
+      toast.success("Expiry date saved");
+      setExpiring(null);
+      load();
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setSaving("");
+    }
+  };
 
   const issue = async (row, fromForm = false) => {
     setSaving(row.id);
@@ -1402,6 +1420,7 @@ export function AdminIdCards() {
                     {r.memberNumber ? (
                       <>
                         <Button size="sm" variant="outline" onClick={() => setPreview(r)}>View card</Button>
+                        <Button size="sm" variant="outline" onClick={() => setExpiring({ id: r.id, name: r.fullName, date: r.idCard?.expiryDate || "" })}>Expiry</Button>
                         <Button size="sm" variant="primary" loading={saving === r.id} onClick={() => issue(r)}>Send again</Button>
                       </>
                     ) : null}
@@ -1425,6 +1444,9 @@ export function AdminIdCards() {
             <TemplateSheet template={membershipForm.template} values={sheetValues(review, membershipForm, { approvedBy: official.approvedBy, officialPosition: official.position, officialSignature: official.signature, officialDate: official.date })} actions filename={`cuaits-registration-${review.studentId || "form"}`} />
           </div>
         ) : null}
+        {review && !hasTemplate(membershipForm) ? (
+          <div className="mb-3"><RegistrationDocument student={review} definition={membershipForm} official={{ ...official }} /></div>
+        ) : null}
         {review ? (
           <CuaitsPaperForm
             form={formFromStudent(review)}
@@ -1443,6 +1465,14 @@ export function AdminIdCards() {
             actionLabel="Approve & generate ID"
           />
         ) : null}
+      </Modal>
+      <Modal open={Boolean(expiring)} title={expiring ? `ID card expiry: ${expiring.name}` : ""} onClose={() => setExpiring(null)} size="sm">
+        {expiring && (
+          <form className="stack-form" onSubmit={saveExpiry}>
+            <Input id="card-expiry" label="Expiry date" type="date" value={expiring.date} onChange={(e) => setExpiring((x) => ({ ...x, date: e.target.value }))} hint="Leave empty to use the date set in Card settings." />
+            <div><Button type="submit" loading={saving === expiring.id}>Save expiry date</Button></div>
+          </form>
+        )}
       </Modal>
       <Modal open={Boolean(preview)} title="CUAITS ID card" onClose={() => setPreview(null)} size="lg"
         footer={preview ? <Button variant="primary" icon={<FaPrint />} onClick={() => window.print()}>Print card</Button> : null}

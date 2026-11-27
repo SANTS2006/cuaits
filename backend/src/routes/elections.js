@@ -40,7 +40,8 @@ const adminView = (election, votes) => ({
 
 /** Voters see results only if executives allow it, and only after voting or once voting has ended. */
 const voterView = (election, votes, student) => {
-  const hasVoted = votes.some((v) => v.voterKey === voterKey(election._id, student.email));
+  const keys = [student.email, ...(student.previousEmails || [])].map((email) => voterKey(election._id, email));
+  const hasVoted = votes.some((v) => keys.includes(v.voterKey) || v.accountKey === `${election._id}:${student._id}`);
   const ended = !isOpen(election);
   const visible = election.showResults && (hasVoted || ended);
   return {
@@ -162,10 +163,12 @@ export default function electionRoutes() {
     if (picked.length !== req.body.choices.length || picked.length !== positions.size || new Set(picked.map((c) => c.position)).size !== positions.size) {
       return refuse(res, 'Choose exactly one candidate for each position.');
     }
+    const keys = [req.voter.email, ...(req.voter.previousEmails || [])].map((email) => voterKey(election._id, email));
+    if ((await votesFor(election._id)).some((v) => keys.includes(v.voterKey))) return refuse(res, 'You have already voted in this election.', 409);
     try {
       // The database's unique index on voterKey is what guarantees one vote per email.
       await store.insert('votes', {
-        voterKey: voterKey(election._id, req.voter.email), electionId: election._id,
+        voterKey: voterKey(election._id, req.voter.email), accountKey: `${election._id}:${req.voter._id}`, electionId: election._id,
         choices: Object.fromEntries(picked.map((c) => [c.position || 'Candidate', c.id])),
       });
     } catch (error) {

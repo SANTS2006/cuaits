@@ -1,3 +1,6 @@
+import { SignaturePad } from "../components/SignaturePad";
+import { DownloadPanel } from "../components/DownloadPanel";
+import { DEPARTMENT } from "../lib/constants";
 import { SelectMenu } from "../components/SelectMenu";
 import { FileDrop } from "../components/FileDrop";
 import { usePrograms } from "../lib/programs";
@@ -11,7 +14,7 @@ import { PageLoader } from "../components/Loaders";
 import { TemplateSheet } from "../components/TemplateSheet";
 import { hasTemplate, sheetValues } from "../lib/sheet";
 import { EMAIL_NOTE, EMAIL_PATTERN, PHONE_PATTERN } from "../lib/validate";
-import { Button, PageHeader, Badge, useToast } from "../components/UI";
+import { Button, PageHeader, Badge, Modal, useToast } from "../components/UI";
 import logo from "../assets/cuaits logo.jpeg";
 
 const INTERESTS = [
@@ -31,8 +34,19 @@ const readStudent = () => {
 };
 const saveStudent = (student) => updateSession("student", { user: student });
 
+/** First, middle and surname; worked out from the full name when they were never stored. */
+const splitName = (student) => {
+  if (student?.firstName || student?.surname) return { firstName: student.firstName || "", middleName: student.middleName || "", surname: student.surname || "" };
+  const words = String(student?.fullName || "").trim().split(/\s+/).filter(Boolean);
+  return { firstName: words[0] || "", middleName: words.slice(1, -1).join(" "), surname: words.length > 1 ? words[words.length - 1] : "" };
+};
+const joinName = (form) => [form.firstName, form.middleName, form.surname].map((v) => String(v || "").trim()).filter(Boolean).join(" ") || form.fullName || "";
+
 const emptyForm = (student) => ({
-  fullName: "",
+  firstName: "",
+  middleName: "",
+  surname: "",
+  yearOfAdmission: "",
   sex: "",
   maritalStatus: "",
   dateOfBirth: "",
@@ -45,7 +59,6 @@ const emptyForm = (student) => ({
   modeOfStudy: "",
   phone: "",
   alternativePhone: "",
-  otherEmail: "",
   address: "",
   nextOfKinName: "",
   nextOfKinRelationship: "",
@@ -60,7 +73,9 @@ const emptyForm = (student) => ({
 
 export function formFromStudent(student) {
   return {
+    ...splitName(student),
     fullName: student?.fullName || "",
+    yearOfAdmission: student?.yearOfAdmission || "",
     sex: student?.sex || "",
     maritalStatus: student?.maritalStatus || "",
     dateOfBirth: student?.dateOfBirth || "",
@@ -73,7 +88,6 @@ export function formFromStudent(student) {
     modeOfStudy: student?.modeOfStudy || "",
     phone: student?.phone || "",
     alternativePhone: student?.alternativePhone || "",
-    otherEmail: student?.otherEmail || "",
     address: student?.address || "",
     nextOfKinName: student?.nextOfKinName || "",
     nextOfKinRelationship: student?.nextOfKinRelationship || "",
@@ -156,7 +170,7 @@ export function StudentMembership() {
     if (state.student) {
       setStudent(state.student);
       saveStudent(state.student);
-      if (!state.registered) setForm({ ...emptyForm(state.student), programme: state.student.programme || "" });
+      if (!state.registered) setForm({ ...emptyForm(state.student), ...splitName(state.student), programme: state.student.programme || "", studentId: state.student.studentId || "", phone: state.student.phone || "" });
     }
     const open = [state.payment, state.idCardPayment].find((p) => p?._id === feeId && p.status === "pending");
     if (open) {
@@ -216,12 +230,17 @@ export function StudentMembership() {
     }
   };
 
-  const submitForm = async (e) => {
+  const [previewing, setPreviewing] = useState(false);
+  // The validator has already passed, so this opens the preview; nothing is sent yet.
+  const submitForm = (e) => {
     e.preventDefault();
+    setPreviewing(true);
+  };
+  const sendForm = async () => {
     setSaving(true);
     try {
       const body = new FormData();
-      Object.entries(form).forEach(([key, value]) => {
+      Object.entries({ ...form, fullName: joinName(form) }).forEach(([key, value]) => {
         if (key === "interests") body.append(key, JSON.stringify(value));
         else body.append(key, value ?? "");
       });
@@ -233,6 +252,7 @@ export function StudentMembership() {
       saveStudent(data.student);
       setRegistered(true);
       setCardIssued(Boolean(data.student?.memberNumber));
+      setPreviewing(false);
       toast.success("Registration submitted", "The executive team will generate your CUAITS ID card and send it here.");
     } catch (err) {
       toast.error(err.message);
@@ -247,6 +267,15 @@ export function StudentMembership() {
   const waiting = payment?.status === "pending" && !cancelled;
 
   const templated = hasTemplate(definition);
+  const myDocument = () => (
+    <section className="mt-3">
+      <h3 className="sheet-heading no-print">Your registration form</h3>
+      {templated
+        ? <TemplateSheet template={definition.template} values={sheetValues(student, definition)} actions filename={`cuaits-registration-${student?.studentId || "form"}`} />
+        : null}
+      <RegistrationDocument student={student} definition={definition} />
+    </section>
+  );
   const filledSheet = (values, actions, heading) => (
     <section className="mt-3">
       <h3 className="sheet-heading no-print">{heading}</h3>
@@ -269,7 +298,7 @@ export function StudentMembership() {
         <div className="id-card-stage">
           <p className="no-print text-muted">Your official CUAITS ID card is ready. Print it or show the QR code for verification.</p>
           <MemberIdCard student={student} actions />
-          {templated && filledSheet(sheetValues(student, definition), true, "Your registration form")}
+          {myDocument()}
         </div>
       ) : registered ? (
         <>
@@ -285,13 +314,13 @@ export function StudentMembership() {
           <p>An executive will generate your CUAITS ID card with a QR code and send it to this page. You will get a notification.</p>
           {cardFeeDue && (
             <div className="paper-form-pay">
-              <p>The ID card fee is <strong>Le {Number(config.idCardFee).toLocaleString()}</strong>.</p>
+              <p>The ID card fee is <strong>SLE {Number(config.idCardFee).toLocaleString()}</strong>.</p>
               <Button variant="primary" loading={paying} onClick={() => pay("/student/id-card-fees")}>Pay ID card fee with Monime</Button>
             </div>
           )}
           <Button variant="outline" onClick={() => load()}>Refresh status</Button>
         </div>
-        {templated && filledSheet(sheetValues(student, definition), true, "Your registration form")}
+        {myDocument()}
         </>
       ) : !unlocked ? (
         <div className="paper-form">
@@ -299,16 +328,16 @@ export function StudentMembership() {
             <img src={logo} alt="" />
             <div>
               <h2>CUAITS Membership Registration Form</h2>
-              <p>Form fee: <strong>Le {Number(config.fee).toLocaleString()}.00</strong> · Academic year {config.academicYear}</p>
+              <p>Form fee: <strong>SLE {Number(config.fee).toLocaleString()}.00</strong> · Academic year {config.academicYear}</p>
             </div>
           </div>
           <p>The form opens as soon as Monime confirms your payment.</p>
           {cancelled ? (
             <div className="paper-form-wait">
               <Badge variant="open">Payment cancelled</Badge>
-              <p>You cancelled the Le {config.fee} checkout. Nothing was charged. Pay again when you are ready to unlock the registration form.</p>
+              <p>You cancelled the SLE {config.fee} checkout. Nothing was charged. Pay again when you are ready to unlock the registration form.</p>
               <div className="paper-form-pay">
-                <Button variant="primary" loading={paying} onClick={pay}>{paying ? "Starting payment…" : `Pay Le ${config.fee} for the form`}</Button>
+                <Button variant="primary" loading={paying} onClick={pay}>{paying ? "Starting payment…" : `Pay SLE ${config.fee} for the form`}</Button>
               </div>
             </div>
           ) : waiting ? (
@@ -322,7 +351,7 @@ export function StudentMembership() {
             </div>
           ) : (
             <div className="paper-form-pay">
-              <Button variant="primary" loading={paying} onClick={pay}>{paying ? "Starting payment…" : `Pay Le ${config.fee} for the form`}</Button>
+              <Button variant="primary" loading={paying} onClick={pay}>{paying ? "Starting payment…" : `Pay SLE ${config.fee} for the form`}</Button>
             </div>
           )}
         </div>
@@ -340,9 +369,25 @@ export function StudentMembership() {
           onPhoto={(e) => setPhoto(e.target.files?.[0] || null)}
           onSubmit={submitForm}
           saving={saving}
+          actionLabel="Preview my form"
         />
         </>
       )}
+      <Modal open={previewing} onClose={() => !saving && setPreviewing(false)} title="Check your form before submitting" size="xl"
+        footer={(
+          <>
+            <Button variant="outline" disabled={saving} onClick={() => setPreviewing(false)}>Back to edit</Button>
+            <Button loading={saving} onClick={sendForm}>Confirm and submit</Button>
+          </>
+        )}>
+        {previewing && (
+          <>
+            {templated && <div className="mb-3"><TemplateSheet template={definition.template} values={sheetValues({ ...form, fullName: joinName(form) }, definition, { photo: photoUrl || student?.photo || "" })} /></div>}
+            <CuaitsPaperForm fields={definition?.fields} form={form} set={() => () => {}} toggleInterest={() => {}} photoUrl={photoUrl}
+              studentPhoto={student?.photo ? mediaUrl(student.photo) : ""} onSubmit={(e) => e.preventDefault()} studentLocked showActions={false} showAnswers />
+          </>
+        )}
+      </Modal>
     </div>
   );
 }
@@ -364,6 +409,7 @@ function CuaitsPaperForm({
   officialEditable = false,
   actionLabel,
   fields,
+  showAnswers = false,
 }) {
   const programs = usePrograms();
   const studentReq = !studentLocked;
@@ -394,7 +440,13 @@ function CuaitsPaperForm({
       <img src={logo} alt="" className="cuaits-paper-mark" />
 
       <h3>Personal Information</h3>
-      {on("fullName") && <PaperLine placeholder="Enter your full name" label="Full Name" required={need("fullName")} readOnly={studentLocked} value={form.fullName} onChange={set("fullName")} />}
+      {on("firstName") ? (
+        <>
+          <PaperLine placeholder="Enter your first name" label="First Name" required={studentReq} readOnly={studentLocked} value={form.firstName} onChange={set("firstName")} />
+          <PaperLine placeholder="Enter your middle name (optional)" label="Middle Name" readOnly={studentLocked} value={form.middleName} onChange={set("middleName")} />
+          <PaperLine placeholder="Enter your surname" label="Surname" required={studentReq} readOnly={studentLocked} value={form.surname} onChange={set("surname")} />
+        </>
+      ) : <PaperLine label="Full Name" readOnly value={joinName(form)} onChange={set("fullName")} />}
       <div className="paper-inline">
         {on("sex") && <PaperTicks label="Gender" name="sex" value={form.sex} options={options("sex", ["Male", "Female"])} onChange={set("sex")} required={need("sex")} disabled={studentLocked} />}
         {on("maritalStatus") && <PaperTicks label="Marital Status" name="maritalStatus" value={form.maritalStatus} options={options("maritalStatus", ["Single", "Married"])} onChange={set("maritalStatus")} required={need("maritalStatus")} disabled={studentLocked} />}
@@ -406,10 +458,13 @@ function CuaitsPaperForm({
       {on("religion") && <PaperLine placeholder="Enter your religion" label="Religion" required={need("religion")} readOnly={studentLocked} value={form.religion} onChange={set("religion")} />}
 
       <h3>Academic Information</h3>
+      <PaperLine label="Department" readOnly value={DEPARTMENT} onChange={() => {}} />
+      <PaperLine label="Faculty" readOnly value="Science and Technology" onChange={() => {}} />
       {on("studentId") && <PaperLine placeholder="Enter your student id number" label="Student ID Number" required={need("studentId")} readOnly={studentLocked} value={form.studentId} onChange={set("studentId")} />}
       {on("programme") && (!studentLocked && programs.length > 0
         ? <SelectMenu className="paper-select" label="Program" required={need("programme")} value={form.programme} options={programs} placeholder="Choose your program" onChange={(value) => set("programme")({ target: { value } })} />
         : <PaperLine placeholder="Enter your program" label="Program" required={need("programme")} readOnly={studentLocked} value={form.programme} onChange={set("programme")} />)}
+      {on("yearOfAdmission") && <PaperLine label="Year of Admission" type="number" min="1990" max={new Date().getFullYear()} step="1" placeholder="For example: 2025" required={need("yearOfAdmission")} readOnly={studentLocked} value={form.yearOfAdmission} onChange={set("yearOfAdmission")} />}
       {on("universityEmail") && <PaperLine pattern={EMAIL_PATTERN} title={EMAIL_NOTE} placeholder="Enter a central.edu.sl email" label="University Email Address" type="email" required={need("universityEmail")} readOnly={studentLocked} value={form.universityEmail} onChange={set("universityEmail")} />}
       {on("level") && <PaperTicks label="Year" name="level" value={form.level} options={options("level", ["1", "2", "3", "4"])} onChange={set("level")} required={need("level")} disabled={studentLocked} />}
       {on("modeOfStudy") && <PaperTicks label="Mode of Study" name="modeOfStudy" value={form.modeOfStudy} options={options("modeOfStudy", ["Full-time", "Part-time"])} onChange={set("modeOfStudy")} required={need("modeOfStudy")} disabled={studentLocked} />}
@@ -417,7 +472,6 @@ function CuaitsPaperForm({
       <h3>Contact Information</h3>
       {on("phone") && <PaperLine type="tel" pattern={PHONE_PATTERN} placeholder="Enter the phone number" label="Phone Number" required={need("phone")} readOnly={studentLocked} value={form.phone} onChange={set("phone")} />}
       {on("alternativePhone") && <PaperLine type="tel" pattern={PHONE_PATTERN} placeholder="Enter the phone number" label="Alternative Phone" required={need("alternativePhone")} readOnly={studentLocked} value={form.alternativePhone} onChange={set("alternativePhone")} />}
-      {on("otherEmail") && <PaperLine pattern={EMAIL_PATTERN} title={EMAIL_NOTE} placeholder="Enter a central.edu.sl email" label="Other Email Address" type="email" required={need("otherEmail")} readOnly={studentLocked} value={form.otherEmail} onChange={set("otherEmail")} />}
       {on("address") && <PaperLine placeholder="Enter your residential address" label="Residential Address" required={need("address")} readOnly={studentLocked} value={form.address} onChange={set("address")} />}
 
       <h3>Emergency Contact</h3>
@@ -447,7 +501,8 @@ function CuaitsPaperForm({
         <textarea placeholder="Enter your motivation" data-label="Motivation" maxLength={2000} required={need("motivation")} readOnly={studentLocked} rows={7} value={form.motivation} onChange={set("motivation")} />
       </label>
 
-      {custom.length > 0 && !studentLocked && <h3>Additional Information</h3>}
+      {custom.length > 0 && (!studentLocked || showAnswers) && <h3>Additional Information</h3>}
+      {studentLocked && showAnswers && custom.map((f) => <PaperLine key={f.id} label={f.label} readOnly value={[].concat(form[f.id] || []).join(", ")} onChange={() => {}} />)}
       {!studentLocked && custom.map((f) => {
         const shared = { required: f.required, value: form[f.id] || "", onChange: set(f.id) };
         if (f.type === "select") return <PaperTicks key={f.id} label={f.label} name={f.id} options={f.options || []} {...shared} />;
@@ -457,9 +512,9 @@ function CuaitsPaperForm({
 
       <h3>Declaration</h3>
       <p className="paper-declare-copy">
-        I <em>{form.fullName || "________________"}</em> hereby apply to be a member of the Central University Association of IT Students (CUAITS). I agree to abide by the constitution, rules, and regulations governing the association and to actively contribute to its goals and activities.
+        I <em>{joinName(form) || "________________"}</em> hereby apply to be a member of the Central University Association of IT Students (CUAITS). I agree to abide by the constitution, rules, and regulations governing the association and to actively contribute to its goals and activities.
       </p>
-      {on("signature") && <PaperLine placeholder="Enter your applicant’s signature" label="Applicant’s Signature" required={need("signature")} readOnly={studentLocked} value={form.signature} onChange={set("signature")} />}
+      {on("signature") && <SignaturePad label="Applicant’s Signature" required={need("signature")} readOnly={studentLocked} value={form.signature} onChange={(value) => set("signature")({ target: { value } })} />}
       {on("declarationDate") && <PaperLine label="Date" type="date" required={need("declarationDate")} readOnly={studentLocked} value={form.declarationDate} onChange={set("declarationDate")} />}
 
       <div className="paper-official">
@@ -467,7 +522,7 @@ function CuaitsPaperForm({
         <PaperLine label="Membership Number" readOnly={!officialEditable} value={official.memberNumber} onChange={setOfficial("memberNumber")} />
         <PaperLine label="Approved By" readOnly={!officialEditable} required={officialEditable} value={official.approvedBy} onChange={setOfficial("approvedBy")} />
         <PaperLine label="Position" readOnly={!officialEditable} required={officialEditable} value={official.position} onChange={setOfficial("position")} />
-        <PaperLine label="Signature" readOnly={!officialEditable} required={officialEditable} value={official.signature} onChange={setOfficial("signature")} />
+        <SignaturePad label="Signature" required={officialEditable} readOnly={!officialEditable} value={official.signature} onChange={(value) => onOfficial?.("signature", value)} />
         <PaperLine label="Date" type="date" readOnly={!officialEditable} required={officialEditable} value={official.date} onChange={setOfficial("date")} />
       </div>
 
@@ -481,6 +536,18 @@ function CuaitsPaperForm({
         </div>
       ) : null}
     </form>
+  );
+}
+
+/** The submitted form in the built-in design, with a PDF download. */
+export function RegistrationDocument({ student, definition, official }) {
+  const answers = Object.fromEntries(Object.entries(student?.customFields || {}).map(([id, f]) => [id, f.value]));
+  return (
+    <DownloadPanel filename={`cuaits-registration-${student?.studentId || "form"}`} label="Download form (PDF)">
+      <CuaitsPaperForm fields={definition?.fields} form={{ ...formFromStudent(student), ...answers }} set={() => () => {}} toggleInterest={() => {}} photoUrl=""
+        studentPhoto={student?.photo ? mediaUrl(student.photo) : ""} onSubmit={(e) => e.preventDefault()} studentLocked showActions={false} showAnswers
+        official={official || { ...emptyOfficial, ...student?.officialUse }} />
+    </DownloadPanel>
   );
 }
 

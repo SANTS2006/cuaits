@@ -56,7 +56,7 @@ export default function LiveHighlights() {
         eyebrow: "SHOP", title: "From the CUAITS shop",
         about: "Get official CUAITS items and show your support for the association. Choose an item, place your order and pay securely online.",
         to: "/shop", linkText: "Visit the shop", items: products, empty: "New shop items are coming soon.",
-        render: (p) => card(p._id, "/shop", p.image, <FaShoppingBag />, `Le ${Number(p.price).toLocaleString()}`, p.name),
+        render: (p) => card(p._id, "/shop", p.image, <FaShoppingBag />, `SLE ${Number(p.price).toLocaleString()}`, p.name),
       })}
     </>
   );

@@ -9,7 +9,7 @@ import { useSeo } from "../lib/seo";
 import { Badge, Button, EmptyState, Input, Modal, SkeletonCard, useToast } from "../components/UI";
 import { PageLoader } from "../components/Loaders";
 
-export const money = (value) => `Le ${Number(value || 0).toLocaleString()}`;
+export const money = (value) => `SLE ${Number(value || 0).toLocaleString()}`;
 
 export default function PublicShop() {
   useSeo({ title: "Shop", description: "Buy official CUAITS merchandise and pay securely with Monime." });

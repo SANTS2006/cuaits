@@ -1,3 +1,4 @@
+import { DEPARTMENT, FACULTY } from '../lib/members.js';
 /** Executive-only modules: verified students, contributions, records, forms and website content. */
 import { Router } from 'express';
 import multer from 'multer';
@@ -103,10 +104,23 @@ export default function adminModuleRoutes({ studentView }) {
   }));
   router.delete('/verified-students/:id', auth, removeRoute('verifiedStudents'));
   router.get('/registered-students', auth, handle(async (req, res) => {
-    const data = (await store.all('students')).sort(newest).map((s) => ({
-      ...studentView(s), createdAt: s.createdAt, authProvider: s.authProvider || 'password',
-      emailVerifiedAt: s.emailVerifiedAt || null, termsAcceptedAt: s.termsAcceptedAt || null, customFields: s.customFields || {},
-    }));
+    const admins = await store.all('admins');
+    const roleName = (admin) => (!admin ? 'Student' : admin.role === 'super-admin' ? 'President' : 'Admin');
+    const adminOf = new Map(admins.map((a) => [a.email, a]));
+    const students = await store.all('students');
+    const studentEmails = new Set(students.map((s) => s.email));
+    const data = [
+      ...students.map((s) => ({
+        ...studentView(s), createdAt: s.createdAt, authProvider: s.authProvider || 'password', accountRole: roleName(adminOf.get(s.email)),
+        emailVerifiedAt: s.emailVerifiedAt || null, termsAcceptedAt: s.termsAcceptedAt || null, customFields: s.customFields || {},
+      })),
+      // Executives without a separate student record are listed too.
+      ...admins.filter((a) => !studentEmails.has(a.email)).map((a) => ({
+        id: a._id, fullName: a.name, email: a.email, studentId: a.studentId || '', phone: a.phone || '', profileImage: a.photo || '',
+        department: DEPARTMENT, faculty: FACULTY, membershipStatus: 'none', createdAt: a.createdAt, authProvider: a.authProvider || 'password',
+        accountRole: roleName(a), executiveOnly: true, customFields: {},
+      })),
+    ].sort(newest);
     res.json({ data });
   }));
 

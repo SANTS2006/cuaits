@@ -57,3 +57,33 @@ export async function getCheckoutSession(id) {
   if (!response.ok) return null;
   return data.result || data;
 }
+
+const request = async (path, options, fallback) => {
+  const response = await fetch(`${API}${path}`, { ...options, signal: AbortSignal.timeout(20000) });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw Object.assign(new Error(monimeError(data, fallback)), { status: response.status });
+  return data.result ?? data;
+};
+
+/** Sends money from the Monime balance to a mobile money number. */
+export const createPayout = ({ amountMinor, providerId, phoneNumber, idempotencyKey, metadata }) => request('/v1/payouts', {
+  method: 'POST',
+  headers: headers(idempotencyKey),
+  body: JSON.stringify({
+    amount: { currency: 'SLE', value: amountMinor },
+    destination: { type: 'momo', providerId, phoneNumber },
+    ...(process.env.MONIME_FINANCIAL_ACCOUNT_ID ? { source: { financialAccountId: process.env.MONIME_FINANCIAL_ACCOUNT_ID } } : {}),
+    metadata,
+  }),
+}, 'Monime refused the withdrawal.');
+
+export const getPayout = (id) => request(`/v1/payouts/${encodeURIComponent(id)}`, { headers: headers() }, 'The withdrawal could not be checked.');
+
+/** The available SLE balance in leones, or null when it cannot be read. */
+export async function getBalance() {
+  if (!monimeReady() || process.env.NODE_ENV === 'test') return null;
+  const accounts = await request('/v1/financial-accounts?withBalance=true&limit=50', { headers: headers() }, 'The balance could not be read.');
+  const wanted = process.env.MONIME_FINANCIAL_ACCOUNT_ID;
+  const list = (Array.isArray(accounts) ? accounts : []).filter((a) => a.currency === 'SLE' && a.balance?.available && (!wanted || a.id === wanted));
+  return list.length ? list.reduce((total, a) => total + Number(a.balance.available.value || 0), 0) / 100 : null;
+}

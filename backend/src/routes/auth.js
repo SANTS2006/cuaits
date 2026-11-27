@@ -35,6 +35,7 @@ const limiter = (max, message) => rateLimit({ windowMs: 15 * 60 * 1000, max, sta
 const loginLimit = () => limiter(20, 'Too many sign-in attempts. Try again later.');
 
 const adminView = (admin) => ({
+  authProvider: admin.authProvider || 'password',
   id: admin._id, name: admin.name, email: admin.email, role: admin.role, photo: admin.photo || '',
   studentId: admin.studentId || '', phone: admin.phone || '',
 });
@@ -202,7 +203,11 @@ export default function authRoutes({ studentView, notify }) {
     res.json({ role: session.type, user: session.type === 'admin' ? adminView(session.account) : studentView(session.account) });
   }));
   router.get('/admin/me', auth, (req, res) => res.json({ admin: adminView(req.admin) }));
-  router.get('/student/me', studentAuth, (req, res) => res.json({ student: studentView(req.student) }));
+  const ownView = (s) => ({
+    ...studentView(s), createdAt: s.createdAt, authProvider: s.authProvider || 'password',
+    emailVerifiedAt: s.emailVerifiedAt || null, termsAcceptedAt: s.termsAcceptedAt || null,
+  });
+  router.get('/student/me', studentAuth, (req, res) => res.json({ student: ownView(req.student) }));
   router.patch('/admin/me', auth, receiveFile('photo', { kinds: ['image'], maxMb: 5 }), validate(z.object({
     name: text(100), studentId: z.string().trim().max(100).optional(), phone: optionalPhone, removePhoto: z.enum(['true']).optional(),
   })), handle(async (req, res) => {
@@ -234,9 +239,8 @@ export default function authRoutes({ studentView, notify }) {
   }));
   router.patch('/student/me', studentAuth, validate(z.object({
     fullName: text(100).optional(), phone: optionalPhone, departmentLevel: z.string().trim().max(100).optional(),
-    programme: z.string().trim().max(150).optional(),
+    programme: z.string().trim().max(150).optional(), studentId: text(100).optional(),
   })), handle(async (req, res) => {
-    // The ID card keeps the name shown after registration, so keep both in step.
     if (req.body.phone === '') return res.status(400).json({ message: 'Your phone number is required.' });
     const patch = { ...req.body };
     const current = studentView(req.student).programme;
@@ -244,7 +248,20 @@ export default function authRoutes({ studentView, notify }) {
     else if (req.student.registrationCompletedAt || req.student.memberNumber) {
       return res.status(400).json({ message: 'Your program is on your membership record. Ask an executive to change it.' });
     } else if (!(await activePrograms()).includes(patch.programme)) return res.status(400).json({ message: PROGRAM_MESSAGE });
-    if (patch.fullName && req.student.idCard) patch.idCard = { ...req.student.idCard, fullName: patch.fullName };
+    if (!patch.studentId || patch.studentId === req.student.studentId) delete patch.studentId;
+    else {
+      if (/^G-\d+$/.test(patch.studentId)) return res.status(400).json({ message: 'Enter your university student ID.' });
+      const wanted = patch.studentId.toLowerCase();
+      if (await store.find('students', (s) => s._id !== req.student._id && String(s.studentId || '').toLowerCase() === wanted)) {
+        return res.status(409).json({ message: 'Another account already uses this student ID.' });
+      }
+    }
+    // The ID card keeps the details shown after registration, so keep both in step.
+    if (req.student.idCard && (patch.studentId || patch.fullName)) {
+      patch.idCard = { ...req.student.idCard, ...(patch.studentId ? { studentId: patch.studentId } : {}), ...(patch.fullName ? { fullName: patch.fullName } : {}) };
+    }
+    // A new full name replaces the separate first, middle and surname.
+    if (patch.fullName && patch.fullName !== studentView(req.student).fullName) patch.nameParts = false;
     res.json({ student: studentView(await store.update('students', req.student._id, patch)) });
   }));
 

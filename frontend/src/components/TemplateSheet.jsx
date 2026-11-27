@@ -1,3 +1,4 @@
+import { isDrawnSignature } from "../lib/constants";
 /** Shows an uploaded form or card picture with a student's details printed on it. */
 import { useRef, useState } from "react";
 import { FaDownload, FaPrint } from "../lib/icons";
@@ -15,6 +16,7 @@ export function PlacementContent({ item, values }) {
   if (item.field === "photo") {
     return values.photo ? <img className="sheet-photo" src={mediaUrl(values.photo)} alt="" /> : null;
   }
+  if (isDrawnSignature(values[item.field])) return <img className="sheet-signature" src={values[item.field]} alt="Signature" />;
   if (item.field === "qr") {
     return values.qr ? <QRCodeCanvas className="sheet-qr" value={values.qr} size={512} level="M" /> : null;
   }

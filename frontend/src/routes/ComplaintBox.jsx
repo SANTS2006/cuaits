@@ -1,3 +1,4 @@
+import { DEPARTMENT } from "../lib/constants";
 import { useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { FaCheckCircle, FaEyeSlash, FaGraduationCap, FaHandsHelping, FaPaperPlane, FaShieldAlt, FaBuilding, FaExclamationCircle, FaEllipsisH, FaReply } from "../lib/icons";
@@ -16,7 +17,7 @@ const MAX = 5000;
 export default function ComplaintBox() {
   useSeo({ title: "Complaint Box", description: "Send a concern securely to the CUAITS executive team." });
   const student = getUser("student");
-  const empty = { category: "Academic", message: "", departmentLevel: student?.departmentLevel || "", website: "" };
+  const empty = { category: "Academic", message: "", departmentLevel: student?.departmentLevel || DEPARTMENT, website: "" };
   const [form, setForm] = useState(empty);
   const [state, setState] = useState({ busy: false, error: "", sent: false });
 

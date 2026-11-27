@@ -11,6 +11,19 @@ export const realStudentId = (student) => (/^G-\d+$/.test(student.studentId || '
 export const needsProfile = (student) => !(student.registrationCompletedAt || student.memberNumber)
   && !(realStudentId(student) && student.phone && (student.programme || student.idCard?.programme));
 
+export const DEPARTMENT = 'Technology and Engineering';
+export const FACULTY = 'Science and Technology';
+
+/** First, middle and surname. Older records are worked out from the full name, surname last. */
+export const nameParts = (student, fullName) => {
+  if (student.nameParts) return { firstName: student.firstName || '', middleName: student.middleName || '', surname: student.surname || '' };
+  const words = String(fullName || '').trim().split(/\s+/).filter(Boolean);
+  return { firstName: words[0] || '', middleName: words.slice(1, -1).join(' '), surname: words.length > 1 ? words[words.length - 1] : '' };
+};
+
+/** The picture shown on the profile icon. An empty string means the student removed it. */
+export const profilePicture = (student) => (student.profilePhoto ?? (student.avatar || student.idCard?.photo || student.photo || ''));
+
 export const registrationCard = (student) => {
   const fullName = String(student.fullName || [student.surname, student.firstName, student.otherNames].filter(Boolean).join(' ')).replace(/\s+/g, ' ').trim();
   return {
@@ -30,8 +43,10 @@ export const studentView = (student) => {
   id: student._id,
   fullName: idCard.fullName || student.fullName,
   avatar: student.avatar || '',
-  surname: student.surname || '',
-  firstName: student.firstName || '',
+  ...nameParts(student, idCard.fullName || student.fullName),
+  profileImage: profilePicture(student),
+  department: DEPARTMENT,
+  formNumber: student.formNumber || '',
   otherNames: student.otherNames || '',
   studentId: realStudentId({ studentId: idCard.studentId || student.studentId }),
   needsProfile: needsProfile(student),
@@ -42,11 +57,11 @@ export const studentView = (student) => {
   placeOfBirth: student.placeOfBirth || '',
   nationality: student.nationality || '',
   address: student.address || '',
-  faculty: student.faculty || '',
+  faculty: student.faculty || FACULTY,
   programme: idCard.programme || student.programme || student.department || '',
   level: idCard.level || student.level || '',
   yearOfAdmission: student.yearOfAdmission || '',
-  departmentLevel: student.departmentLevel || [idCard.programme, idCard.level].filter(Boolean).join(' · '),
+  departmentLevel: [DEPARTMENT, idCard.level || student.level ? `Year ${idCard.level || student.level}` : ''].filter(Boolean).join(' · '),
   photo: idCard.photo || student.photo || '',
   position: idCard.position || student.position || 'Member',
   nextOfKinName: student.nextOfKinName || '',
@@ -66,7 +81,7 @@ export const studentView = (student) => {
   signature: student.signature || '',
   declarationDate: student.declarationDate || '',
   officialUse: {
-    memberNumber: student.memberNumber || '',
+    memberNumber: student.memberNumber || student.formNumber || '',
     approvedBy: student.officialApprovedBy || '',
     position: student.officialPosition || '',
     signature: student.officialSignature || '',
@@ -122,11 +137,12 @@ export const latestFormFee = async (studentId, purpose = 'membership') => {
   const fees = (await store.all('formFees')).filter((item) => item.studentRef === studentId && (item.purpose || 'membership') === purpose);
   return fees.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))[0] || null;
 };
+/** CUAITS-<year>-001, 002 and so on, in the order registration forms are submitted. */
 export const nextMemberNumber = async () => {
   const prefix = `CUAITS-${new Date().getFullYear()}-`;
   const highest = (await store.all('students'))
-    .map((item) => String(item.memberNumber || ''))
+    .flatMap((item) => [String(item.memberNumber || ''), String(item.formNumber || '')])
     .filter((number) => number.startsWith(prefix))
     .reduce((max, number) => Math.max(max, Number(number.slice(prefix.length)) || 0), 0);
-  return `${prefix}${String(highest + 1).padStart(4, '0')}`;
+  return `${prefix}${String(highest + 1).padStart(3, '0')}`;
 };

@@ -9,20 +9,21 @@ import { createCheckoutSession, monimeReady, toMinorUnits } from '../monime.js';
 import { appUrl } from '../lib/mailer.js';
 import { cancelCheckout, cancelPending, markPaid, syncCheckout } from '../services/payments.js';
 import { acceptUpload, commitUpload } from '../services/storage.js';
-import { PROGRAM_MESSAGE, activePrograms, getForm } from '../services/definitions.js';
+import { PROGRAM_MESSAGE, activePrograms, getForm, saveCardExpiry } from '../services/definitions.js';
 import { notify } from '../services/notifications.js';
-import { academicYearFor, latestFormFee, nextMemberNumber, publicMemberView, registrationCard, studentView, withPayerProfile } from '../lib/members.js';
+import { DEPARTMENT, FACULTY, academicYearFor, latestFormFee, nextMemberNumber, publicMemberView, registrationCard, studentView, withPayerProfile } from '../lib/members.js';
 
 const PURPOSES = { membership: 'membership', 'id-card': 'idCard' };
 const feeFor = async (purpose) => Number((await getForm(purpose)).price) || 0;
 
 const startCheckout = async (fee, student, title) => {
   const back = `${appUrl()}/dashboard/membership`;
+  const done = `${appUrl()}/payment/success?feeId=${fee._id}`;
   const session = await createCheckoutSession({
     name: title.slice(0, 150),
     description: `${title} for ${student.fullName} (${fee.receipt})`.slice(0, 1000),
     orderId: fee._id,
-    successUrl: `${back}?checkout=success&feeId=${fee._id}`,
+    successUrl: done,
     cancelUrl: `${back}?checkout=cancelled&feeId=${fee._id}`,
     lineItems: [{
       type: 'custom', name: title.slice(0, 100), quantity: 1,
@@ -36,12 +37,20 @@ const startCheckout = async (fee, student, title) => {
 };
 
 /** Builds validation from the form the executives have configured. */
+/** A signature drawn on screen, stored as a small PNG. */
+export const SIGNATURE = /^data:image\/png;base64,[A-Za-z0-9+/=]{100,150000}$/;
+const signature = z.string().regex(SIGNATURE, 'Sign in the signature box.');
+const thisYear = () => new Date().getFullYear();
+
 export function registrationSchema(form) {
   const shape = {};
   const custom = {};
   for (const f of form.fields.filter((item) => item.enabled)) {
     let rule;
-    if (f.type === 'email') rule = universityEmail;
+    if (f.id === 'signature') rule = signature;
+    else if (f.id === 'yearOfAdmission') {
+      rule = z.string().trim().regex(/^(19|20)\d{2}$/, 'Enter the year as four digits.').refine((v) => Number(v) <= thisYear(), 'The year of admission cannot be in the future.');
+    } else if (f.type === 'email') rule = universityEmail;
     else if (f.type === 'phone') rule = phoneNumber;
     else if (f.type === 'multiselect') {
       rule = z.preprocess((value) => {
@@ -65,6 +74,13 @@ export function registrationSchema(form) {
     declaration: z.enum(['true', 'on', 'yes'], { error: 'Accept the declaration to continue.' }),
   });
 }
+
+let numberQueue = Promise.resolve();
+const numbered = (save) => {
+  const task = numberQueue.then(async () => save(await nextMemberNumber()));
+  numberQueue = task.catch(() => {});
+  return task;
+};
 
 export default function membershipRoutes() {
   const router = Router();
@@ -168,6 +184,7 @@ export default function membershipRoutes() {
     commitUpload('members', 'photo'),
     handle(async (req, res) => {
       const { declaration, ...input } = req.body;
+      // Form numbers are handed out one at a time, so two submissions can never share one.
       const studentId = input.studentId.trim();
       if (await store.find('students', (s) => s._id !== req.student._id && String(s.studentId).toLowerCase() === studentId.toLowerCase())) {
         return res.status(409).json({ message: 'Another account already uses this student ID.' });
@@ -177,21 +194,23 @@ export default function membershipRoutes() {
         if (input[f.id] !== undefined) customFields[f.id] = { label: f.label, value: input[f.id] };
         delete input[f.id];
       }
-      const fullName = input.fullName.replace(/\s+/g, ' ').trim();
-      const [surname = '', firstName = '', ...others] = fullName.split(' ');
+      const firstName = String(input.firstName || '').trim();
+      const middleName = String(input.middleName || '').trim();
+      const surname = String(input.surname || '').trim();
+      const fullName = [firstName, middleName, surname].filter(Boolean).join(' ').replace(/\s+/g, ' ');
       const now = new Date().toISOString();
       const idCard = {
         fullName, studentId, programme: input.programme, level: input.level, sex: input.sex,
         position: 'Member', photo: input.photo, academicYear: academicYearFor(),
       };
       // The sign-in email stays unchanged; `universityEmail` is recorded alongside it.
-      const student = await store.update('students', req.student._id, {
-        ...input, customFields, fullName, studentId, surname, firstName, otherNames: others.join(' '),
-        department: input.programme, departmentLevel: `${input.programme} · Year ${input.level}`,
+      const student = await numbered(async (formNumber) => store.update('students', req.student._id, {
+        ...input, customFields, fullName, studentId, firstName, middleName, surname, nameParts: true, otherNames: middleName,
+        formNumber, department: DEPARTMENT, faculty: FACULTY, departmentLevel: `${DEPARTMENT} · Year ${input.level}`,
         position: 'Member', academicYear: idCard.academicYear, idCard, formFeeRef: req.payment?._id || '',
         officialApprovedBy: '', officialPosition: '', officialSignature: '', officialDate: '',
         membershipStatus: 'pending', membershipAppliedAt: now, registrationCompletedAt: now,
-      });
+      }));
       if (req.payment) await store.update('formFees', req.payment._id, { usedAt: now });
       await notify({ audience: 'admins', type: 'id-card', title: 'Registration ready for ID card', body: `${fullName} submitted the membership form.`, href: '/admin/id-cards', refId: student._id });
       res.status(201).json({ student: studentView(student) });
@@ -221,7 +240,8 @@ export default function membershipRoutes() {
 
   const shortText = (max) => z.string().trim().max(max).optional();
   router.post('/members/:id/issue-card', auth, validate(z.object({
-    approvedBy: shortText(120), position: shortText(80), signature: shortText(160), date: shortText(20), memberNumber: shortText(40),
+    approvedBy: shortText(120), position: shortText(80), signature: signature.optional(), date: shortText(20), memberNumber: shortText(40),
+    expiryDate: z.union([z.literal(''), z.iso.date()]).optional(),
   })), handle(async (req, res) => {
     const student = await store.get('students', req.params.id);
     if (!student) return res.status(404).json({ message: 'Student not found.' });
@@ -238,7 +258,7 @@ export default function membershipRoutes() {
     if (Object.values(official).some((value) => !value)) return res.status(400).json({ message: 'Complete FOR OFFICIAL USE ONLY (approved by, position, signature, and date) before generating the ID card.' });
     const card = { ...(student.idCard || registrationCard(student)) };
     if (['fullName', 'studentId', 'photo'].some((key) => !String(card[key] || '').trim())) return res.status(400).json({ message: 'The registration is missing the photo, full name or student ID.' });
-    const memberNumber = String(req.body.memberNumber || student.memberNumber || await nextMemberNumber()).trim().toUpperCase();
+    const memberNumber = String(req.body.memberNumber || student.memberNumber || student.formNumber || await nextMemberNumber()).trim().toUpperCase();
     if (await store.find('students', (s) => s._id !== student._id && String(s.memberNumber || '').toUpperCase() === memberNumber)) {
       return res.status(409).json({ message: 'That membership number is already assigned.' });
     }
@@ -247,10 +267,20 @@ export default function membershipRoutes() {
       memberNumber, position: official.position, membershipStatus: 'active',
       officialApprovedBy: official.approvedBy, officialPosition: official.position, officialSignature: official.signature, officialDate: official.date,
       cardIssuedAt: student.cardIssuedAt || now, cardSentAt: now, cardIssuedBy: req.admin.name || req.admin.email,
-      idCard: { ...card, position: official.position, memberNumber },
+      idCard: { ...card, position: official.position, memberNumber, ...(req.body.expiryDate !== undefined ? { expiryDate: req.body.expiryDate } : {}) },
     });
     await notify({ audience: 'selected', recipients: [issued._id], type: 'id-card', title: 'Your CUAITS ID card is ready', body: `Membership number ${memberNumber}.`, href: '/dashboard/membership', refId: issued._id, email: true });
     res.json({ student: studentView(issued), sent: true });
+  }));
+
+  /* ---------- ID card expiry: a default for every card, or a date for one member ---------- */
+  const expiryShape = validate(z.object({ expiryDate: z.union([z.literal(''), z.iso.date('Choose a valid date.')]) }));
+  router.put('/forms/idCard/expiry', auth, expiryShape, handle(async (req, res) => res.json({ data: await saveCardExpiry(req.body.expiryDate) })));
+  router.patch('/members/:id/expiry', auth, expiryShape, handle(async (req, res) => {
+    const student = await store.get('students', req.params.id);
+    if (!student) return res.status(404).json({ message: 'Student not found.' });
+    const card = { ...(student.idCard || registrationCard(student)), expiryDate: req.body.expiryDate };
+    res.json({ student: studentView(await store.update('students', student._id, { idCard: card })) });
   }));
 
   return router;

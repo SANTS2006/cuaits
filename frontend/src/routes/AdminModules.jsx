@@ -1,3 +1,4 @@
+import { getUser } from "../lib/session";
 import { FileDrop } from "../components/FileDrop";
 import { FaEdit } from "../lib/icons";
 import { useConfirm } from "../components/ConfirmDialog";
@@ -14,7 +15,7 @@ import StudentDetails from "../components/StudentDetails";
 import { Avatar } from "../components/ConsoleParts";
 import TemplateDesigner from "../components/TemplateDesigner";
 
-const money = (value) => `Le ${Number(value || 0).toLocaleString()}`;
+const money = (value) => `SLE ${Number(value || 0).toLocaleString()}`;
 const when = (value) => (value ? new Date(value).toLocaleString() : "—");
 const field = (label, get, filter) => ({ label, get, filter });
 const dated = (label, raw) => ({ label, filter: "date", raw, get: (r) => (raw(r) ? new Date(raw(r)).toLocaleString() : "") });
@@ -109,7 +110,7 @@ export function FieldBuilder({ fields, onChange, types, allowToggle = false }) {
 /** Everyone, or only the students an executive picks. */
 export function AudiencePicker({ audience = "all", recipients = [], onChange }) {
   const { data } = useData("/registered-students");
-  const { filtered, input } = useSearch(data || [], ["fullName", "email", "studentId"]);
+  const { filtered, input } = useSearch((data || []).filter((s) => !s.executiveOnly), ["fullName", "email", "studentId"]);
   const toggle = (id) => onChange("selected", recipients.includes(id) ? recipients.filter((r) => r !== id) : [...recipients, id]);
   return (
     <div className="audience-picker">
@@ -192,6 +193,34 @@ export function OrdersSummary() {
 }
 
 /** Edits the membership form or ID card: title, price and fields. */
+function CardExpiry({ initial, onSaved }) {
+  const toast = useToast();
+  const [date, setDate] = useState(initial);
+  const [saving, setSaving] = useState(false);
+  const save = async (event) => {
+    event.preventDefault();
+    setSaving(true);
+    try {
+      await send("/forms/idCard/expiry", "PUT", { expiryDate: date });
+      onSaved(date);
+      toast.success("Expiry date saved");
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <Card className="mb-3">
+      <CardHeader><h3>ID card expiry date</h3></CardHeader>
+      <form onSubmit={save} className="stack-form">
+        <Input id="id-expiry" label="Expiry date for all cards" type="date" value={date} onChange={(e) => setDate(e.target.value)} hint="Printed on every card without its own date. Leave empty to use 31 July of the academic year." />
+        <div><Button type="submit" loading={saving}>Save expiry date</Button></div>
+      </form>
+    </Card>
+  );
+}
+
 export function FormBuilderPage({ formKey, heading, note }) {
   const toast = useToast();
   const [form, setForm] = useState(null);
@@ -214,6 +243,7 @@ export function FormBuilderPage({ formKey, heading, note }) {
   };
   return (
     <>
+    {formKey === "idCard" && <CardExpiry initial={form.expiryDate || ""} onSaved={(expiryDate) => setForm((f) => ({ ...f, expiryDate }))} />}
     <TemplateDesigner key={formKey} formKey={formKey} definition={form} onSaved={(data) => setForm((f) => ({ ...f, template: data.template }))} />
     <Card>
       <CardHeader><h3>{heading}</h3></CardHeader>
@@ -221,7 +251,7 @@ export function FormBuilderPage({ formKey, heading, note }) {
       <form onSubmit={save}>
         <div className="row g-3">
           <div className="col-md-8"><Input id={`${formKey}-title`} label="Title" required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></div>
-          <div className="col-md-4"><Input id={`${formKey}-price`} label="Price (Le)" type="number" step="0.01" required value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} hint="Enter 0 for free." /></div>
+          <div className="col-md-4"><Input id={`${formKey}-price`} label="Price (SLE)" type="number" step="0.01" required value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} hint="Enter 0 for free." /></div>
         </div>
         <FieldBuilder allowToggle fields={form.fields} onChange={(fields) => setForm({ ...form, fields })} types={formKey === "idCard" ? ["text"] : ["text", "textarea", "number", "date", "phone", "email", "select"]} />
         <div className="mt-3"><Button type="submit" icon={<FaSave />} loading={saving}>Save changes</Button></div>
@@ -317,13 +347,36 @@ export function AdminVerifiedStudents() {
 const STUDENT_FIELDS = [
   field("Full name", (s) => s.fullName), field("Student ID", (s) => s.studentId), field("Email", (s) => s.email), field("Phone", (s) => s.phone),
   field("Program", (s) => s.programme, true), field("Level", (s) => s.level, true), field("Sex", (s) => s.sex, true),
-  field("Membership", (s) => s.membershipStatus, true), field("Member number", (s) => s.memberNumber),
+  field("Role", (s) => s.accountRole, true), field("Membership", (s) => s.membershipStatus, true), field("Member number", (s) => s.memberNumber),
   field("Sign-up method", (s) => s.authProvider, true), dated("Joined", (s) => s.createdAt),
 ];
 
 
 export function AdminRegisteredStudents() {
-  const { loading, data } = useData("/registered-students");
+  const { loading, data, load } = useData("/registered-students");
+  const toast = useToast();
+  const confirm = useConfirm();
+  const [changing, setChanging] = useState(false);
+  const isPresident = getUser("admin")?.role === "super-admin";
+  const changeRole = async (student, role) => {
+    const making = role === "admin";
+    if (!(await confirm({
+      title: making ? "Make this person an executive?" : "Remove the executive role?",
+      message: making ? `${student.fullName} will have full access to the executive console, including all student records. They must sign in again.` : `${student.fullName} will go back to a student account.`,
+      confirmLabel: making ? "Make executive" : "Remove role", danger: !making,
+    }))) return;
+    setChanging(true);
+    try {
+      await send(`/accounts/${student.id}/role`, "PUT", { role });
+      toast.success("Role changed");
+      setSelected(null);
+      load();
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setChanging(false);
+    }
+  };
   const rows = data || [];
   const [selected, setSelected] = useState(null);
   return (
@@ -333,10 +386,11 @@ export function AdminRegisteredStudents() {
       {loading ? <PageLoader /> : (
         <DataTable
           columns={[
-            { header: "Name", cell: (r) => <span className="student-cell"><Avatar name={r.fullName} photo={r.photo || r.avatar} size={38} /><strong>{r.fullName}</strong></span> },
+            { header: "Name", cell: (r) => <span className="student-cell"><Avatar name={r.fullName} photo={r.profileImage} size={38} /><strong>{r.fullName}</strong></span> },
             { header: "Student ID", cell: (r) => r.studentId },
             { header: "Email", cell: (r) => r.email },
             { header: "Program", cell: (r) => r.programme || "—" },
+            { header: "Role", cell: (r) => <Badge variant={r.accountRole === "Student" ? "default" : "success"}>{r.accountRole}</Badge> },
             { header: "Membership", cell: (r) => <Badge variant={r.membershipStatus}>{r.membershipStatus}</Badge> },
             { header: "Joined", cell: (r) => when(r.createdAt) },
             { header: "", cell: (r) => <Button size="sm" variant="outline" onClick={() => setSelected(r)}>Details</Button> },
@@ -348,7 +402,12 @@ export function AdminRegisteredStudents() {
           empty={<EmptyState title="No accounts yet" description="Students appear here once they register." />}
         />
       )}
-      <StudentDetails student={selected} onClose={() => setSelected(null)} />
+      <StudentDetails student={selected} onClose={() => setSelected(null)}
+        actions={isPresident && selected && !selected.executiveOnly && selected.accountRole !== "President" ? (
+          selected.accountRole === "Student"
+            ? <Button loading={changing} onClick={() => changeRole(selected, "admin")}>Make executive (admin)</Button>
+            : <Button variant="outline" loading={changing} onClick={() => changeRole(selected, "student")}>Remove admin role</Button>
+        ) : null} />
     </div>
   );
 }
@@ -407,7 +466,7 @@ export function AdminContributions() {
           name="contributions"
           fields={[
             { label: "Date", filter: "date", raw: (r) => r.date, get: (r) => r.date }, field("Contributor", (r) => r.contributorName),
-            field("Email", (r) => r.contributorEmail), field("Type", (r) => r.type, true), field("Amount (Le)", (r) => Number(r.amount || 0)),
+            field("Email", (r) => r.contributorEmail), field("Type", (r) => r.type, true), field("Amount (SLE)", (r) => Number(r.amount || 0)),
             field("Method", (r) => r.method, true), field("Purpose", (r) => r.purpose), field("Notes", (r) => r.notes), field("Recorded by", (r) => r.recordedBy, true),
           ]}
           empty={<EmptyState title="No contributions recorded" description="Add the first record." />}
@@ -419,7 +478,7 @@ export function AdminContributions() {
             <div className="col-md-6"><Input id="k-name" label="Contributor name" required value={form.contributorName} onChange={set("contributorName")} /></div>
             <div className="col-md-6"><Input id="k-email" label="Contributor email (optional)" type="email" value={form.contributorEmail || ""} onChange={set("contributorEmail")} /></div>
             <div className="col-md-4"><Select id="k-type" label="Type" value={form.type} onChange={set("type")}>{TYPES.map((t) => <option key={t}>{t}</option>)}</Select></div>
-            <div className="col-md-4"><Input id="k-amount" label="Amount (Le)" type="number" step="0.01" required value={form.amount} onChange={set("amount")} /></div>
+            <div className="col-md-4"><Input id="k-amount" label="Amount (SLE)" type="number" step="0.01" required value={form.amount} onChange={set("amount")} /></div>
             <div className="col-md-4"><Select id="k-method" label="Method" value={form.method} onChange={set("method")}>{METHODS.map((t) => <option key={t}>{t}</option>)}</Select></div>
             <div className="col-md-4"><Input id="k-date" label="Date" type="date" required value={form.date} onChange={set("date")} /></div>
             <div className="col-md-8"><Input id="k-purpose" label="Purpose" required value={form.purpose} onChange={set("purpose")} /></div>

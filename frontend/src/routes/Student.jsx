@@ -1,3 +1,7 @@
+import { Card } from "../components/UI";
+import { DEPARTMENT } from "../lib/constants";
+import { EmailCard, ProfilePictureCard } from "../components/AccountCards";
+import { StudentInfo } from "../components/StudentDetails";
 import { SelectMenu } from "../components/SelectMenu";
 import { usePrograms } from "../lib/programs";
 import { ExportBar, FilterBar, useTableTools } from "../components/TableTools";
@@ -154,7 +158,7 @@ export function StudentLayout() {
             ),
           )}
         </nav>
-        <SidebarProfile name={student?.fullName || "Student"} email={student?.email} studentId={student?.studentId} programme={student?.programme} role="Student" photo={student?.photo || student?.avatar} to="/dashboard/settings" />
+        <SidebarProfile name={student?.fullName || "Student"} email={student?.email} studentId={student?.studentId} programme={student?.programme} role="Student" photo={student?.profileImage ?? (student?.photo || student?.avatar)} to="/dashboard/settings" />
         <button type="button" onClick={logout} className="sidebar-signout"><FaSignOutAlt /> <span>Sign out</span></button>
       </aside>
 
@@ -170,7 +174,7 @@ export function StudentLayout() {
           <div className="admin-v2-avatar-menu" ref={avatarRef}>
             <button className="admin-v2-avatar-trigger" onClick={() => setAvatarOpen((o) => !o)} aria-label="Student menu">
               <div className="admin-v2-avatar">
-                <Avatar name={student?.fullName} photo={student?.photo || student?.avatar} size={36} />
+                <Avatar name={student?.fullName} photo={student?.profileImage ?? (student?.photo || student?.avatar)} size={36} />
               </div>
               <div className="admin-v2-avatar-meta d-none d-md-flex">
                 <strong>{student?.fullName || "Student"}</strong>
@@ -528,7 +532,7 @@ export function StudentComplaints() {
   const [selectedId, setSelectedId] = useState(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState({ category: "Academic", message: "", departmentLevel: student?.departmentLevel || "", website: "" });
+  const [form, setForm] = useState({ category: "Academic", message: "", departmentLevel: student?.departmentLevel || DEPARTMENT, website: "" });
 
   const load = useCallback(() => {
     setLoading(true);
@@ -560,7 +564,7 @@ export function StudentComplaints() {
     try {
       await studentApi("/complaints", { method: "POST", body: JSON.stringify(form) });
       toast.success("Complaint submitted", "The executive team will review it.");
-      setForm({ category: "Academic", message: "", departmentLevel: student?.departmentLevel || "", website: "" });
+      setForm({ category: "Academic", message: "", departmentLevel: student?.departmentLevel || DEPARTMENT, website: "" });
       setModalOpen(false);
       load();
     } catch (err) {
@@ -686,7 +690,14 @@ export function StudentSettings() {
   const toast = useToast();
   const [form, setForm] = useState(readStudent() || {});
   const [saving, setSaving] = useState(false);
-  const student = readStudent();
+  const [student, setStudent] = useState(readStudent);
+  // Kept current when the picture, email or details change.
+  useEffect(() => {
+    const refresh = () => setStudent(readStudent());
+    window.addEventListener(SESSION_EVENT, refresh);
+    studentApi("/auth/student/me").then((x) => { updateSession("student", { user: x.student }); setForm(x.student); }).catch(() => {});
+    return () => window.removeEventListener(SESSION_EVENT, refresh);
+  }, []);
 
   const submit = async (e) => {
     e.preventDefault();
@@ -696,6 +707,7 @@ export function StudentSettings() {
         method: "PATCH",
         body: JSON.stringify({
           fullName: form.fullName,
+          studentId: (form.studentId || "").trim() || undefined,
           phone: form.phone || "",
           departmentLevel: form.departmentLevel || "",
           programme: form.programme || "",
@@ -727,7 +739,7 @@ export function StudentSettings() {
           <div className="settings-section-body">
             <div className="settings-profile-card">
               <div className="settings-profile-avatar">
-                <Avatar name={student?.fullName} photo={student?.photo || student?.avatar} size={64} />
+                <Avatar name={student?.fullName} photo={student?.profileImage ?? (student?.photo || student?.avatar)} size={64} />
               </div>
               <div>
                 <h4>{student?.fullName}</h4>
@@ -751,20 +763,20 @@ export function StudentSettings() {
         <div className="settings-section">
           <div className="settings-section-header">
             <h3>Editable details</h3>
-            <p>Student ID and email cannot be changed here.</p>
+            <p>Your name, student ID and contact details.</p>
           </div>
           <div className="settings-section-body">
             <form onSubmit={submit}>
               <Input label="Full name" required value={form.fullName || ""} onChange={(e) => setForm({ ...form, fullName: e.target.value })} />
-              <Input label="Student ID" disabled value={form.studentId || ""} />
-              <Input label="Email" disabled value={form.email || ""} />
+              <Input label="Student ID" required maxLength={100} value={form.studentId || ""} onChange={(e) => setForm({ ...form, studentId: e.target.value })} />
+              <Input label="Email" disabled value={student?.email || ""} hint="Use “Change email” below." />
               <Input label="Phone" required value={form.phone || ""} onChange={(e) => setForm({ ...form, phone: e.target.value })} type="tel" />
               {student?.registrationCompletedAt || student?.memberNumber || !programs.length ? (
                 <Input label="Program" disabled value={form.programme || ""} placeholder="Not set" />
               ) : (
                 <SelectMenu label="Program" required value={form.programme || ""} options={programs} placeholder="Choose your program" onChange={(value) => setForm((f) => ({ ...f, programme: value }))} />
               )}
-              <Input label="Department / level" value={form.departmentLevel || ""} onChange={(e) => setForm({ ...form, departmentLevel: e.target.value })} />
+              <Input label="Department / level" value={form.departmentLevel || DEPARTMENT} onChange={(e) => setForm({ ...form, departmentLevel: e.target.value })} />
               <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 8 }}>
                 <Button type="submit" variant="primary" loading={saving}>{saving ? "Saving…" : "Save changes"}</Button>
               </div>
@@ -772,7 +784,15 @@ export function StudentSettings() {
           </div>
         </div>
       </div>
-      <div className="mt-3"><PasswordCard /></div>
+      <div className="row g-3 mt-1">
+        <div className="col-lg-6"><ProfilePictureCard student={student} /></div>
+        <div className="col-lg-6"><EmailCard /></div>
+        <div className="col-12"><PasswordCard /></div>
+      </div>
+      <section className="mt-4">
+        <h2 className="section-title">My information</h2>
+        <Card><StudentInfo student={student || {}} own /></Card>
+      </section>
     </>
   );
 }

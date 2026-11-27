@@ -13,7 +13,7 @@ const KINDS = {
   formFees: { label: 'form fee', studentPage: '/dashboard/membership', adminPage: '/admin/forms' },
 };
 
-const money = (record) => `Le ${Number(record.amount).toLocaleString('en-US')}`;
+const money = (record) => `SLE ${Number(record.amount).toLocaleString('en-US')}`;
 
 export const releaseStock = async (order) => {
   if (order.productId) await store.adjust('products', order.productId, 'stock', Number(order.quantity));

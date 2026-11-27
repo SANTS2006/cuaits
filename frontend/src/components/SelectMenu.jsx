@@ -3,6 +3,7 @@
  * (required rules and messages) works the same as for any other field.
  */
 import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Check, ChevronDown, Search } from "lucide-react";
 
 export function SelectMenu({ label, value = "", options, onChange, placeholder = "Choose an option", required, disabled, className = "" }) {
@@ -14,6 +15,8 @@ export function SelectMenu({ label, value = "", options, onChange, placeholder =
   const buttonRef = useRef(null);
   const nativeRef = useRef(null);
   const listRef = useRef(null);
+  const popupRef = useRef(null);
+  const [place, setPlace] = useState(null);
   const searchable = options.length > 6;
   const shown = options.filter((o) => o.toLowerCase().includes(query.trim().toLowerCase()));
   const selected = options.includes(value) ? value : "";
@@ -22,12 +25,31 @@ export function SelectMenu({ label, value = "", options, onChange, placeholder =
   useEffect(() => { nativeRef.current?.dispatchEvent(new Event("change", { bubbles: true })); }, [selected]);
   useEffect(() => {
     if (!open) return undefined;
-    const outside = (e) => { if (!boxRef.current?.contains(e.target)) setOpen(false); };
+    const outside = (e) => { if (!boxRef.current?.contains(e.target) && !popupRef.current?.contains(e.target)) setOpen(false); };
+    // Opens below the field, or above it when there is more room there.
+    const position = () => {
+      const box = buttonRef.current.getBoundingClientRect();
+      const below = window.innerHeight - box.bottom - 14;
+      const above = box.top - 14;
+      const up = below < 260 && above > below;
+      setPlace({ left: box.left, width: box.width, maxHeight: Math.max(150, Math.min(320, up ? above : below)), ...(up ? { bottom: window.innerHeight - box.top + 6 } : { top: box.bottom + 6 }) });
+    };
+    position();
     document.addEventListener("pointerdown", outside);
-    (boxRef.current.querySelector("input[type=search]") || listRef.current)?.focus();
-    return () => document.removeEventListener("pointerdown", outside);
+    window.addEventListener("resize", position);
+    window.addEventListener("scroll", position, true);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      window.removeEventListener("resize", position);
+      window.removeEventListener("scroll", position, true);
+    };
   }, [open]);
   useEffect(() => { listRef.current?.children[active]?.scrollIntoView({ block: "nearest" }); }, [active, open]);
+
+  const ready = open && Boolean(place);
+  useEffect(() => {
+    if (ready) (popupRef.current?.querySelector("input[type=search]") || listRef.current)?.focus({ preventScroll: true });
+  }, [ready]);
 
   const show = () => {
     if (disabled) return;
@@ -56,8 +78,8 @@ export function SelectMenu({ label, value = "", options, onChange, placeholder =
           <span id={`${id}-value`} className={selected ? "" : "is-placeholder"}>{selected || placeholder}</span>
           <ChevronDown size={18} aria-hidden="true" />
         </button>
-        {open && (
-          <div className="select-menu-popup" onKeyDown={keys}>
+        {ready && createPortal(
+          <div ref={popupRef} className="select-menu-popup" style={place} onKeyDown={keys}>
             {searchable && (
               <label className="select-menu-search">
                 <Search size={15} aria-hidden="true" />
@@ -74,7 +96,8 @@ export function SelectMenu({ label, value = "", options, onChange, placeholder =
               ))}
               {!shown.length && <li className="is-empty">Nothing matches your search.</li>}
             </ul>
-          </div>
+          </div>,
+          document.body,
         )}
       </div>
       <select ref={nativeRef} className="select-menu-native" data-validate="true" data-label={label} data-error={label ? `Choose your ${label.toLowerCase()}.` : undefined} tabIndex={-1} aria-hidden="true"

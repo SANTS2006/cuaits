@@ -1,3 +1,4 @@
+import { DEPARTMENT } from "../lib/constants";
 import { useConfirm } from "../components/ConfirmDialog";
 /** Executives create department elections, manage candidates, share the link and see the count. */
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -20,7 +21,7 @@ const toLocal = (iso) => {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 };
 const toIso = (local) => (local ? new Date(local).toISOString() : "");
-const blank = { title: "", department: "", description: "", closesAt: "", showResults: false };
+const blank = { title: "", department: DEPARTMENT, description: "", closesAt: "", showResults: false };
 
 const Status = ({ election }) => <Badge variant={election.open ? "success" : "default"}>{election.open ? "Open" : "Closed"}</Badge>;
 

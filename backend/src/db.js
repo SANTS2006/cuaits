@@ -10,17 +10,18 @@ export const collections = [
   'admins', 'students', 'announcements', 'events', 'leadership', 'complaints', 'contactMessages',
   'memberships', 'subscribers', 'galleryImages', 'eventRsvps', 'products', 'orders', 'formFees',
   'verifiedStudents', 'emailCodes', 'passwordResets', 'notifications', 'contributions', 'records',
-  'formDefinitions', 'siteSettings', 'auditLogs', 'elections', 'votes', 'programs',
+  'formDefinitions', 'siteSettings', 'auditLogs', 'elections', 'votes', 'programs', 'emailChanges', 'payouts', 'payoutAccounts',
 ];
 
 /** Unique JSON fields per collection (case-insensitive; blank values are ignored). */
 const uniqueFields = {
   admins: ['email'],
-  students: ['email', 'studentId', 'memberNumber'],
+  students: ['email', 'studentId', 'memberNumber', 'formNumber'],
+  payouts: ['requestId'],
   verifiedStudents: ['email'],
   subscribers: ['email'],
   programs: ['name'],
-  votes: ['voterKey'], // one vote per email in each election
+  votes: ['voterKey', 'accountKey'], // one vote per email, and per account, in each election
 };
 
 // Tests point DB_SCHEMA at a throwaway schema so they never touch real records.
