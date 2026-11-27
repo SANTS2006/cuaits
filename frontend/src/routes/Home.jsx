@@ -1,9 +1,6 @@
 import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
-import {
-  FaInfoCircle, FaUsers, FaBullhorn, FaCalendarAlt,
-  FaArrowRight, FaEnvelope, FaExclamationCircle,
-} from "react-icons/fa";
+import { FaInfoCircle, FaUsers, FaBullhorn, FaCalendarAlt, FaArrowRight, FaEnvelope, FaExclamationCircle } from "../lib/icons";
 import { api } from "../lib/api";
 import { CTA } from "./Public";
 import { SkeletonCard } from "../components/UI";

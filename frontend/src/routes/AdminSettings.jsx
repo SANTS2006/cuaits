@@ -1,6 +1,6 @@
 /** Executive profile: picture, name, student ID, phone and password. */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FaCamera, FaTrash } from "react-icons/fa";
+import { FaCamera, FaTrash } from "../lib/icons";
 import { api, apiForm } from "../lib/api";
 import { getUser, updateSession } from "../lib/session";
 import { Avatar, PasswordCard } from "../components/ConsoleParts";

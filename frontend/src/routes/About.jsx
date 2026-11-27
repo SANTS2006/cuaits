@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { FaArrowRight, FaBookOpen, FaBullseye, FaEye, FaHeart, FaLightbulb, FaShieldAlt, FaUserFriends, FaUsers } from "react-icons/fa";
+import { FaArrowRight, FaBookOpen, FaBullseye, FaEye, FaHeart, FaLightbulb, FaShieldAlt, FaUserFriends, FaUsers } from "../lib/icons";
 import { useSeo } from "../lib/seo";
 import { PageHero } from "./Public";
 import teamPhoto from "../assets/power_handover.jpeg";

@@ -1,4 +1,6 @@
-import { FaHistory, FaVoteYea } from "react-icons/fa";
+import { FaGraduationCap } from "../lib/icons";
+import { ExportBar, FilterBar, useTableTools } from "../components/TableTools";
+import { FaHistory, FaVoteYea } from "../lib/icons";
 import { TemplateSheet } from "../components/TemplateSheet";
 import { hasTemplate, sheetValues } from "../lib/sheet";
 import { useNotifications } from "../lib/live";
@@ -7,13 +9,7 @@ import { useSeo } from "../lib/seo";
 import { getToken, getUser } from "../lib/session";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, Outlet, Navigate, useNavigate, useLocation } from "react-router-dom";
-import {
-  FaBell, FaGlobe, FaWpforms, FaHandHoldingUsd, FaFolderOpen, FaBars, FaHome, FaBullhorn, FaCalendarAlt, FaUsers,
-  FaExclamationTriangle, FaEnvelope, FaSignOutAlt, FaCog,
-  FaEdit, FaTrash, FaEye, FaEyeSlash, FaLock, FaPlus, FaSearch, FaUserCog,
-  FaArrowUp, FaArrowDown, FaMinus, FaUserPlus, FaInbox, FaTimes,
-  FaSpinner, FaChevronRight, FaArrowRight, FaShoppingBag, FaBox, FaIdCard, FaPrint
-} from "react-icons/fa";
+import { FaBell, FaGlobe, FaWpforms, FaHandHoldingUsd, FaFolderOpen, FaBars, FaHome, FaBullhorn, FaCalendarAlt, FaUsers, FaExclamationTriangle, FaEnvelope, FaSignOutAlt, FaCog, FaEdit, FaTrash, FaEye, FaEyeSlash, FaLock, FaPlus, FaSearch, FaUserCog, FaArrowUp, FaArrowDown, FaMinus, FaUserPlus, FaInbox, FaTimes, FaSpinner, FaChevronRight, FaArrowRight, FaShoppingBag, FaBox, FaIdCard, FaPrint } from "../lib/icons";
 import { api, apiForm, mediaUrl } from "../lib/api";
 import { GoogleSignIn } from "../components/GoogleSignIn";
 import { MemberIdCard } from "../components/MemberIdCard";
@@ -251,7 +247,7 @@ export function AdminDashboard() {
       <div className="dash-greeting">
         <div>
           <p className="dash-greeting-sub">{greeting},</p>
-          <h1 className="dash-greeting-name">{admin.name} 👋</h1>
+          <h1 className="dash-greeting-name">{admin.name}</h1>
           <p className="dash-greeting-caption">Here's what's happening with your community today.</p>
         </div>
         <div className="dash-date-badge">
@@ -442,6 +438,7 @@ const sidebarNav = [
   { to: "/admin/leadership", label: "Leadership", icon: <FaUsers />, key: "leadership" },
   { to: "/admin/website", label: "Website content", icon: <FaGlobe />, key: "website" },
   { section: "Students" },
+  { to: "/admin/programs", label: "Programs", icon: <FaGraduationCap />, key: "programs" },
   { to: "/admin/verified-students", label: "Verified students", icon: <FaUserPlus />, key: "verified" },
   { to: "/admin/forms", label: "Forms", icon: <FaWpforms />, key: "forms", badgeFrom: "formFees" },
   { to: "/admin/id-cards", label: "ID cards", icon: <FaIdCard />, key: "id-cards", badgeFrom: "idCards" },
@@ -491,31 +488,6 @@ const useAdminCounts = () => {
 /* ───────────────────────────────────────────────────────
  *  Shared: usePaginated + useSearchFilter hooks
  * ─────────────────────────────────────────────────────── */
-function useFilteredPage(items, { search = "", filter = "all", pageSize = 8, filterKey }) {
-  const [page, setPage] = useState(1);
-  const filtered = useMemo(() => {
-    let out = items || [];
-    if (search.trim()) {
-      const q = search.trim().toLowerCase();
-      out = out.filter((it) =>
-        Object.values(it).some((v) =>
-          v != null && String(v).toLowerCase().includes(q),
-        ),
-      );
-    }
-    if (filterKey && filter !== "all") {
-      out = out.filter((it) => it[filterKey] === filter);
-    }
-    return out;
-  }, [items, search, filter, filterKey]);
-  const total = filtered.length;
-  const paged = useMemo(() => {
-    const start = (page - 1) * pageSize;
-    return filtered.slice(start, start + pageSize);
-  }, [filtered, page, pageSize]);
-  useEffect(() => { setPage(1); }, [search, filter]);
-  return { page, setPage, total, paged, filtered };
-}
 
 /* ───────────────────────────────────────────────────────
  *  AdminResource — list + CRUD with DataTable, filters,
@@ -696,7 +668,6 @@ export function AdminResource({ resource }) {
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState([]);
   const [error, setError] = useState("");
-  const [search, setSearch] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState({});
@@ -716,7 +687,6 @@ export function AdminResource({ resource }) {
 
   useEffect(load, [load]);
 
-  const { page, setPage, total, paged } = useFilteredPage(items, { search });
 
   const fileField = meta.fields.find((f) => f.file);
 
@@ -808,21 +778,6 @@ export function AdminResource({ resource }) {
 
       {resource === "leadership" && <LeadershipHistory items={items} onArchived={load} />}
 
-      {/* Toolbar */}
-      <div className="ar-toolbar">
-        <div className="ar-search-wrap">
-          <FaSearch className="ar-search-icon" />
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={`Search ${meta.titles[0].toLowerCase()}…`}
-            className="ar-search-input"
-          />
-        </div>
-        <span className="ar-count-badge">{total} total</span>
-      </div>
-
       {/* Error */}
       {error && (
         <div className="ar-error-bar">
@@ -835,7 +790,10 @@ export function AdminResource({ resource }) {
         <>
           <DataTable
             columns={columns}
-            rows={paged}
+            rows={items}
+            key={resource}
+            name={resource}
+            fields={resourceFields(meta)}
             empty={
               <EmptyState
                 icon={<FaPlus />}
@@ -849,7 +807,6 @@ export function AdminResource({ resource }) {
               />
             }
           />
-          <Pagination page={page} pageSize={8} total={total} onChange={setPage} />
         </>
       )}
 
@@ -1102,11 +1059,45 @@ const idCardStageMeta = {
   sent: { label: "Sent", variant: "success" },
 };
 
+/* ───────────── Table fields used for filtering and export ───────────── */
+const dateTime = (value) => (value ? new Date(value).toLocaleString() : "");
+const dateField = (label, key) => ({ label, filter: "date", raw: (r) => r[key], get: (r) => dateTime(r[key]) });
+const plain = (label, key, filter) => ({ label, filter, get: (r) => r[key] });
+
+const resourceFields = (meta) => meta.fields.filter((f) => !f.file && !f.custom && !f.hidden).map((f) => {
+  if (f.type?.startsWith("date")) return dateField(f.label, f.key);
+  return {
+    label: f.label,
+    filter: f.select || ["academicYear", "position", "category", "location"].includes(f.key) || undefined,
+    get: (r) => (f.select ? f.options.find((o) => String(o.value) === String(r[f.key]))?.label || r[f.key] : r[f.key]),
+  };
+});
+
+const ORDER_FIELDS = [
+  plain("Receipt", "receipt"), plain("Student", "studentName"), plain("Email", "studentEmail"), plain("Student ID", "studentId"),
+  plain("Product", "productName", true), plain("Quantity", "quantity"), { label: "Amount (Le)", get: (r) => Number(r.amount || 0) },
+  { label: "Payment method", filter: true, get: (r) => paymentLabel(r.paymentMethod) }, plain("Monime", "monimeStatus", true),
+  plain("Status", "status", true), dateField("Ordered", "createdAt"), dateField("Paid", "paidAt"),
+];
+const FEE_FIELDS = [
+  plain("Receipt", "receipt"), plain("Student", "studentName"), plain("Email", "studentEmail"), plain("Student ID", "studentId"),
+  { label: "Payment for", filter: true, get: (r) => (r.purpose === "idCard" ? "ID card" : "Registration form") },
+  { label: "Amount (Le)", get: (r) => Number(r.amount || 0) }, plain("Monime", "monimeStatus", true), plain("Status", "status", true),
+  { label: "Progress", filter: true, get: (r) => formFeeProgress(r).label }, plain("Confirmed by", "confirmedBy"),
+  dateField("Created", "createdAt"), dateField("Paid", "paidAt"),
+];
+const CARD_FIELDS = [
+  plain("Name", "fullName"), plain("Student ID", "studentId"), plain("Email", "email"), plain("Phone", "phone"),
+  plain("Program", "programme", true), plain("Level", "level", true), plain("Sex", "sex", true),
+  plain("Form receipt", "formReceipt"), plain("Member ID", "memberNumber"),
+  { label: "Card status", filter: true, get: (r) => idCardStageMeta[idCardStage(r)].label },
+  dateField("Paid", "formPaidAt"), dateField("Registered", "registrationCompletedAt"),
+];
+
 export function AdminOrders() {
   const toast = useToast();
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState([]);
-  const [search, setSearch] = useState("");
   const [status, setStatus] = useState("paid");
   const [saving, setSaving] = useState("");
   const [confirmRow, setConfirmRow] = useState(null);
@@ -1120,7 +1111,7 @@ export function AdminOrders() {
   }, []);
 
   useEffect(load, [load]);
-  const { page, setPage, total, paged } = useFilteredPage(items, { search, filter: status, filterKey: "status" });
+  const shown = useMemo(() => (status === "all" ? items : items.filter((r) => r.status === status)), [items, status]);
   const counts = useMemo(() => ({
     all: items.length,
     pending: items.filter((r) => r.status === "pending").length,
@@ -1154,10 +1145,6 @@ export function AdminOrders() {
       />
       <OrdersSummary />
       <div className="inbox-toolbar">
-        <div className="ar-search-wrap">
-          <FaSearch className="ar-search-icon" />
-          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search paid students or products…" className="ar-search-input" />
-        </div>
         <div className="inbox-filters">
           {["all", "pending", "paid", "fulfilled", "cancelled", "refunded"].map((s) => (
             <button key={s} onClick={() => setStatus(s)} className={`inbox-filter-btn ${status === s ? "active" : ""}`}>
@@ -1165,7 +1152,6 @@ export function AdminOrders() {
             </button>
           ))}
         </div>
-        <span className="ar-count-badge">{total} items</span>
       </div>
       {loading ? <SkeletonTable rows={6} /> : (
         <>
@@ -1200,10 +1186,12 @@ export function AdminOrders() {
                 },
               },
             ]}
-            rows={paged}
+            rows={shown}
+            allRows={items}
+            name="product-orders"
+            fields={ORDER_FIELDS}
             empty={<EmptyState icon={<FaBox />} title={status === "paid" ? "No paid product orders yet" : "No orders in this view"} description="Orders appear here once Monime confirms payment." />}
           />
-          <Pagination page={page} pageSize={8} total={total} onChange={setPage} />
         </>
       )}
       <PaymentConfirmModal
@@ -1222,7 +1210,6 @@ export function AdminFormFees() {
   const toast = useToast();
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState([]);
-  const [search, setSearch] = useState("");
   const [status, setStatus] = useState("paid");
   const [saving, setSaving] = useState("");
   const [confirmRow, setConfirmRow] = useState(null);
@@ -1236,7 +1223,7 @@ export function AdminFormFees() {
   }, []);
 
   useEffect(load, [load]);
-  const { page, setPage, total, paged } = useFilteredPage(items, { search, filter: status, filterKey: "status" });
+  const shown = useMemo(() => (status === "all" ? items : items.filter((r) => r.status === status)), [items, status]);
   const counts = useMemo(() => ({
     all: items.length,
     pending: items.filter((r) => r.status === "pending").length,
@@ -1267,10 +1254,6 @@ export function AdminFormFees() {
         description="Payments are confirmed automatically by Monime. Mark one paid by hand only after you have received the full amount."
       />
       <div className="inbox-toolbar">
-        <div className="ar-search-wrap">
-          <FaSearch className="ar-search-icon" />
-          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search paid students…" className="ar-search-input" />
-        </div>
         <div className="inbox-filters">
           {["all", "pending", "paid", "cancelled"].map((s) => (
             <button key={s} onClick={() => setStatus(s)} className={`inbox-filter-btn ${status === s ? "active" : ""}`}>
@@ -1278,7 +1261,6 @@ export function AdminFormFees() {
             </button>
           ))}
         </div>
-        <span className="ar-count-badge">{total} items</span>
       </div>
       {loading ? <SkeletonTable rows={6} /> : (
         <>
@@ -1302,10 +1284,12 @@ export function AdminFormFees() {
                 },
               },
             ]}
-            rows={paged}
+            rows={shown}
+            allRows={items}
+            name="form-payments"
+            fields={FEE_FIELDS}
             empty={<EmptyState icon={<FaIdCard />} title={status === "paid" ? "No paid students yet" : "No form payments in this view"} description="When a student pays Le 80 and you confirm the full payment, they remain on the Paid list. Cancelled checkouts never appear as paid." />}
           />
-          <Pagination page={page} pageSize={8} total={total} onChange={setPage} />
         </>
       )}
       <PaymentConfirmModal
@@ -1324,7 +1308,6 @@ export function AdminIdCards() {
   const toast = useToast();
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState([]);
-  const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
   const [saving, setSaving] = useState("");
   const [review, setReview] = useState(null);
@@ -1343,15 +1326,7 @@ export function AdminIdCards() {
 
   useEffect(load, [load]);
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return (items || []).filter((row) => {
-      const stage = idCardStage(row);
-      if (status !== "all" && stage !== status) return false;
-      if (!q) return true;
-      return [row.fullName, row.studentId, row.email, row.memberNumber, row.programme, row.formReceipt].some((v) => String(v || "").toLowerCase().includes(q));
-    });
-  }, [items, search, status]);
+  const filtered = useMemo(() => (status === "all" ? items : items.filter((row) => idCardStage(row) === status)), [items, status]);
   const counts = useMemo(() => ({
     all: items.length,
     paid: items.filter((row) => idCardStage(row) === "paid").length,
@@ -1359,7 +1334,6 @@ export function AdminIdCards() {
     sent: items.filter((row) => idCardStage(row) === "sent").length,
   }), [items]);
 
-  const { page, setPage, total, paged } = useFilteredPage(filtered, { search: "", filter: "all", pageSize: 8 });
 
   const openForm = (row) => {
     let approvedBy = "";
@@ -1406,10 +1380,6 @@ export function AdminIdCards() {
         description="Paid students stay on this list after registration. Open a submitted form, complete FOR OFFICIAL USE ONLY, then generate the QR ID card."
       />
       <div className="inbox-toolbar">
-        <div className="ar-search-wrap">
-          <FaSearch className="ar-search-icon" />
-          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search paid students…" className="ar-search-input" />
-        </div>
         <div className="inbox-filters">
           {[
             { id: "all", label: "All" },
@@ -1422,7 +1392,6 @@ export function AdminIdCards() {
             </button>
           ))}
         </div>
-        <span className="ar-count-badge">{total} items</span>
       </div>
       {loading ? <SkeletonTable rows={6} /> : (
         <>
@@ -1452,10 +1421,12 @@ export function AdminIdCards() {
                 ),
               },
             ]}
-            rows={paged}
+            rows={filtered}
+            allRows={items}
+            name="id-cards"
+            fields={CARD_FIELDS}
             empty={<EmptyState icon={<FaIdCard />} title={status === "all" || status === "paid" ? "No paid students yet" : "No students in this view"} description="After you confirm a form payment, that student stays here through registration and ID issue." />}
           />
-          <Pagination page={page} pageSize={8} total={total} onChange={setPage} />
         </>
       )}
       <Modal open={Boolean(review)} title="Submitted membership form" onClose={() => setReview(null)} size="xl"
@@ -1502,7 +1473,6 @@ export function AdminIdCards() {
 function AdminInboxV2({ endpoint, config }) {
   const [loading, setLoading]     = useState(true);
   const [items, setItems]         = useState([]);
-  const [search, setSearch]       = useState("");
   const [status, setStatus]       = useState("all");
   const [selectedId, setSelectedId] = useState(null);
   const [saving, setSaving]       = useState(false);
@@ -1520,9 +1490,20 @@ function AdminInboxV2({ endpoint, config }) {
 
   useEffect(load, [load]);
 
-  const { page, setPage, total, paged } = useFilteredPage(items, {
-    search, filter: status, filterKey: "status", pageSize: 8,
-  });
+  const shown = useMemo(() => (status === "all" ? items : items.filter((r) => r.status === status)), [items, status]);
+  const fields = useMemo(() => [
+    ...config.meta.map((m) => (m.key === "submittedAt"
+      ? dateField(m.label, m.key)
+      : plain(m.label, m.key, ["category", "departmentLevel"].includes(m.key) || undefined))),
+    plain("Status", "status", true), plain("Message", "message"),
+    { label: "Replies", get: (r) => r.response || (r.replies || []).map((x) => x.message).join(" | ") },
+  ], [config]);
+  const tools = useTableTools(shown, fields);
+  const [page, setPage] = useState(1);
+  const filterKey = `${tools.key}|${status}`;
+  useEffect(() => { setPage(1); }, [filterKey]);
+  const total = tools.filtered.length;
+  const paged = tools.filtered.slice((page - 1) * 8, page * 8);
 
   const selected = useMemo(() => items.find((i) => i._id === selectedId) || null, [items, selectedId]);
 
@@ -1579,16 +1560,6 @@ function AdminInboxV2({ endpoint, config }) {
 
       {/* Toolbar */}
       <div className="inbox-toolbar">
-        <div className="ar-search-wrap">
-          <FaSearch className="ar-search-icon" />
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={`Search ${config.title.toLowerCase()}…`}
-            className="ar-search-input"
-          />
-        </div>
         <div className="inbox-filters">
           {config.statuses.map((s) => (
             <button
@@ -1600,8 +1571,10 @@ function AdminInboxV2({ endpoint, config }) {
             </button>
           ))}
         </div>
-        <span className="ar-count-badge">{total} items</span>
       </div>
+
+      <FilterBar tools={tools} placeholder={`Search ${config.title.toLowerCase()}…`} />
+      <ExportBar name={endpoint === "contact" ? "messages" : endpoint} title={config.title} fields={fields} filtered={tools.filtered} all={items} isFiltered={tools.active || status !== "all"} onError={toast.error} />
 
       <div className="inbox-layout">
         {/* List */}

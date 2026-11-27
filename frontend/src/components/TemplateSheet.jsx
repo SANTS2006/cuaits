@@ -1,6 +1,6 @@
 /** Shows an uploaded form or card picture with a student's details printed on it. */
 import { useRef, useState } from "react";
-import { FaDownload, FaPrint } from "react-icons/fa";
+import { FaDownload, FaPrint } from "../lib/icons";
 import { QRCodeCanvas } from "qrcode.react";
 import { mediaUrl } from "../lib/api";
 import { downloadSheet, placementText, printSheet } from "../lib/sheet";

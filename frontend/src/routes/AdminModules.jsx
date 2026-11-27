@@ -1,16 +1,20 @@
 /** Executive modules and editors used alongside the main admin pages. */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, NavLink, useParams } from "react-router-dom";
-import { FaArrowDown, FaArrowLeft, FaArrowUp, FaDownload, FaFileUpload, FaPlus, FaSave, FaSearch, FaTrash } from "react-icons/fa";
+import { FaArrowDown, FaArrowLeft, FaArrowUp, FaDownload, FaFileUpload, FaPlus, FaSave, FaSearch, FaTrash } from "../lib/icons";
 import { api, apiForm, downloadFile, post } from "../lib/api";
 import { SITE_CHANGED } from "../lib/site";
 import { EMAIL_NOTE, isUniversityEmail } from "../lib/validate";
 import { Badge, Button, Card, CardHeader, DataTable, EmptyState, Input, Modal, PageHeader, Select, Textarea, useToast } from "../components/UI";
 import { PageLoader } from "../components/Loaders";
+import StudentDetails from "../components/StudentDetails";
+import { Avatar } from "../components/ConsoleParts";
 import TemplateDesigner from "../components/TemplateDesigner";
 
 const money = (value) => `Le ${Number(value || 0).toLocaleString()}`;
 const when = (value) => (value ? new Date(value).toLocaleString() : "—");
+const field = (label, get, filter) => ({ label, get, filter });
+const dated = (label, raw) => ({ label, filter: "date", raw, get: (r) => (raw(r) ? new Date(raw(r)).toLocaleString() : "") });
 const send = (path, method, body) => api(path, { method, body: JSON.stringify(body) });
 
 /** Loads one endpoint and exposes a reload function. */
@@ -35,19 +39,6 @@ const useSearch = (rows, keys) => {
   );
   return { filtered, input };
 };
-
-/** Downloads rows as a spreadsheet-safe CSV file. */
-export function exportCsv(filename, columns, rows) {
-  const cell = (value) => {
-    let text = String(value ?? "");
-    if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`; // stop spreadsheet formula injection
-    return `"${text.replace(/"/g, '""')}"`;
-  };
-  const csv = [columns.map(([label]) => cell(label)), ...rows.map((row) => columns.map(([, get]) => cell(get(row))))].map((line) => line.join(",")).join("\r\n");
-  const url = URL.createObjectURL(new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8" }));
-  Object.assign(document.createElement("a"), { href: url, download: filename }).click();
-  URL.revokeObjectURL(url);
-}
 
 export const Tabs = ({ items }) => (
   <nav className="module-tabs">{items.map(([to, label]) => <NavLink key={to} to={to} end>{label}</NavLink>)}</nav>
@@ -158,7 +149,6 @@ export function EventRegistrationEditor({ enabled, fields = [], onChange }) {
 export function AdminEventDetail() {
   const { id } = useParams();
   const { loading, data, error } = useData(`/events/${id}/rsvps`);
-  const { filtered, input } = useSearch(data?.rsvps || [], ["fullName", "email", "studentId"]);
   if (loading) return <PageLoader />;
   if (!data) return <EmptyState title="Event not found" description={error} />;
   const { event, rsvps } = data;
@@ -168,8 +158,9 @@ export function AdminEventDetail() {
     <div>
       <PageHeader eyebrow="EVENT" title={event.title} description={`${when(event.startDate)} · ${event.location}`} action={<Link to="/admin/events" className="ui-btn ui-btn-outline ui-btn-md"><FaArrowLeft /> <span>All events</span></Link>} />
       <StatCards items={[["Registrations", rsvps.length], ["Capacity", event.capacity || "Unlimited"], ["Registration", event.registrationEnabled ? "Open" : "Off"]]} />
-      <div className="inbox-toolbar">{input}<Button variant="outline" icon={<FaDownload />} disabled={!rsvps.length} onClick={() => exportCsv("registrations.csv", columns, rsvps)}>Export CSV</Button></div>
-      <DataTable columns={columns.map(([header, get]) => ({ header, cell: (r) => get(r) || "—" }))} rows={filtered} empty={<EmptyState title="No registrations yet" description="Registrations appear here as people sign up." />} />
+      <DataTable columns={columns.map(([header, get]) => ({ header, cell: (r) => get(r) || "—" }))} rows={rsvps} name="event-registrations" title={`Registrations: ${event.title}`}
+        fields={[...columns.slice(0, 5).map(([label, get]) => field(label, get)), dated("Registered", (r) => r.rsvpedAt)]}
+        empty={<EmptyState title="No registrations yet" description="Registrations appear here as people sign up." />} />
     </div>
   );
 }
@@ -244,7 +235,6 @@ export function AdminVerifiedStudents() {
   const toast = useToast();
   const { loading, data, load } = useData("/verified-students");
   const rows = data || [];
-  const { filtered, input } = useSearch(rows, ["email"]);
   const [emails, setEmails] = useState("");
   const [busy, setBusy] = useState("");
   const [report, setReport] = useState(null);
@@ -302,7 +292,6 @@ export function AdminVerifiedStudents() {
         </div>
       </div>
       {report?.rejected?.length > 0 && <p className="form-alert">Not added (not a central.edu.sl address): {report.rejected.slice(0, 20).join(", ")}{report.rejected.length > 20 ? ` and ${report.rejected.length - 20} more` : ""}</p>}
-      <div className="inbox-toolbar">{input}<span className="ar-count-badge">{rows.length} verified</span></div>
       {loading ? <PageLoader /> : (
         <DataTable
           columns={[
@@ -312,7 +301,12 @@ export function AdminVerifiedStudents() {
             { header: "Account", cell: (r) => <Badge variant={r.registered ? "success" : "default"}>{r.registered ? "Registered" : "Not yet"}</Badge> },
             { header: "", cell: (r) => <button type="button" className="icon-btn danger" onClick={() => remove(r)} aria-label={`Remove ${r.email}`}><FaTrash /></button> },
           ]}
-          rows={filtered}
+          rows={rows}
+          name="verified-students"
+          fields={[
+            field("Email", (r) => r.email), field("Added by", (r) => r.addedBy, true), field("Method", (r) => r.via, true),
+            field("Account", (r) => (r.registered ? "Registered" : "Not yet"), true), dated("Added", (r) => r.createdAt),
+          ]}
           empty={<EmptyState title="No verified students yet" description="Add emails above so students can register." />}
         />
       )}
@@ -320,45 +314,41 @@ export function AdminVerifiedStudents() {
   );
 }
 
-const STUDENT_COLUMNS = [
-  ["Full name", (s) => s.fullName], ["Student ID", (s) => s.studentId], ["Email", (s) => s.email], ["Phone", (s) => s.phone],
-  ["Programme", (s) => s.programme], ["Level", (s) => s.level], ["Membership", (s) => s.membershipStatus], ["Member number", (s) => s.memberNumber],
-  ["Sign-up method", (s) => s.authProvider], ["Joined", (s) => when(s.createdAt)],
+const STUDENT_FIELDS = [
+  field("Full name", (s) => s.fullName), field("Student ID", (s) => s.studentId), field("Email", (s) => s.email), field("Phone", (s) => s.phone),
+  field("Program", (s) => s.programme, true), field("Level", (s) => s.level, true), field("Sex", (s) => s.sex, true),
+  field("Membership", (s) => s.membershipStatus, true), field("Member number", (s) => s.memberNumber),
+  field("Sign-up method", (s) => s.authProvider, true), dated("Joined", (s) => s.createdAt),
 ];
+
 
 export function AdminRegisteredStudents() {
   const { loading, data } = useData("/registered-students");
   const rows = data || [];
-  const { filtered, input } = useSearch(rows, ["fullName", "email", "studentId", "memberNumber", "programme"]);
   const [selected, setSelected] = useState(null);
-  const details = selected ? [
-    ...STUDENT_COLUMNS.map(([label, get]) => [label, get(selected)]),
-    ...["sex", "dateOfBirth", "nationality", "religion", "maritalStatus", "modeOfStudy", "alternativePhone", "address", "nextOfKinName", "nextOfKinRelationship", "nextOfKinPhone", "skills", "motivation", "emailVerifiedAt", "termsAcceptedAt"].map((k) => [k.replace(/([A-Z])/g, " $1").toLowerCase(), selected[k]]),
-    ["interests", (selected.interests || []).join(", ")],
-    ...Object.values(selected.customFields || {}).map((f) => [f.label, f.value]),
-  ].filter(([, v]) => v) : [];
   return (
     <div>
-      <PageHeader eyebrow="STUDENTS" title="Registered students" description="Everyone with an account." action={<Button variant="outline" icon={<FaDownload />} disabled={!rows.length} onClick={() => exportCsv("students.csv", STUDENT_COLUMNS, rows)}>Export CSV</Button>} />
+      <PageHeader eyebrow="STUDENTS" title="Registered students" description="Everyone with an account. Select a student to see all their information." />
       <Tabs items={STUDENT_TABS} />
-      <div className="inbox-toolbar">{input}<span className="ar-count-badge">{rows.length} accounts</span></div>
       {loading ? <PageLoader /> : (
         <DataTable
           columns={[
-            { header: "Name", cell: (r) => <strong>{r.fullName}</strong> },
+            { header: "Name", cell: (r) => <span className="student-cell"><Avatar name={r.fullName} photo={r.photo || r.avatar} size={38} /><strong>{r.fullName}</strong></span> },
             { header: "Student ID", cell: (r) => r.studentId },
             { header: "Email", cell: (r) => r.email },
+            { header: "Program", cell: (r) => r.programme || "—" },
             { header: "Membership", cell: (r) => <Badge variant={r.membershipStatus}>{r.membershipStatus}</Badge> },
             { header: "Joined", cell: (r) => when(r.createdAt) },
             { header: "", cell: (r) => <Button size="sm" variant="outline" onClick={() => setSelected(r)}>Details</Button> },
           ]}
-          rows={filtered}
+          rows={rows}
+          name="registered-students"
+          fields={STUDENT_FIELDS}
+          onRowClick={setSelected}
           empty={<EmptyState title="No accounts yet" description="Students appear here once they register." />}
         />
       )}
-      <Modal open={Boolean(selected)} onClose={() => setSelected(null)} title={selected?.fullName || ""} size="lg">
-        <dl className="detail-grid">{details.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{String(value)}</dd></div>)}</dl>
-      </Modal>
+      <StudentDetails student={selected} onClose={() => setSelected(null)} />
     </div>
   );
 }
@@ -373,7 +363,6 @@ export function AdminContributions() {
   const toast = useToast();
   const { loading, data, payload, load } = useData("/contributions");
   const rows = useMemo(() => data || [], [data]);
-  const { filtered, input } = useSearch(rows, ["contributorName", "purpose", "type", "method"]);
   const [form, setForm] = useState(null);
   const [saving, setSaving] = useState(false);
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
@@ -407,14 +396,19 @@ export function AdminContributions() {
     <div>
       <PageHeader eyebrow="FINANCE" title="Contributions" description="Record every contribution to the association." action={<Button icon={<FaPlus />} onClick={() => setForm(blank())}>Add contribution</Button>} />
       {summary && <StatCards items={[["Total", money(summary.total)], ["Records", summary.count], ...Object.entries(summary.byType).map(([k, v]) => [k, money(v)])]} />}
-      <div className="inbox-toolbar">{input}<Button variant="outline" icon={<FaDownload />} disabled={!rows.length} onClick={() => exportCsv("contributions.csv", columns, rows)}>Export CSV</Button></div>
       {loading ? <PageLoader /> : (
         <DataTable
           columns={[
             ...columns.slice(0, 6).map(([header, get]) => ({ header, cell: (r) => (header === "Amount" ? money(get(r)) : get(r)) })),
             { header: "", cell: (r) => <span className="row-actions"><Button size="sm" variant="outline" onClick={() => setForm({ ...r })}>Edit</Button><button type="button" className="icon-btn danger" onClick={() => remove(r)} aria-label="Delete"><FaTrash /></button></span> },
           ]}
-          rows={filtered}
+          rows={rows}
+          name="contributions"
+          fields={[
+            { label: "Date", filter: "date", raw: (r) => r.date, get: (r) => r.date }, field("Contributor", (r) => r.contributorName),
+            field("Email", (r) => r.contributorEmail), field("Type", (r) => r.type, true), field("Amount (Le)", (r) => Number(r.amount || 0)),
+            field("Method", (r) => r.method, true), field("Purpose", (r) => r.purpose), field("Notes", (r) => r.notes), field("Recorded by", (r) => r.recordedBy, true),
+          ]}
           empty={<EmptyState title="No contributions recorded" description="Add the first record." />}
         />
       )}
@@ -443,9 +437,7 @@ const size = (bytes) => (bytes > 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` 
 export function AdminRecords() {
   const toast = useToast();
   const { loading, data, load } = useData("/records");
-  const [kind, setKind] = useState("all");
-  const rows = (data || []).filter((r) => kind === "all" || r.kind === kind);
-  const { filtered, input } = useSearch(rows, ["title", "category", "originalName", "description"]);
+  const rows = data || [];
   const [form, setForm] = useState({ title: "", category: "", description: "" });
   const [file, setFile] = useState(null);
   const [inputKey, setInputKey] = useState(0);
@@ -496,10 +488,6 @@ export function AdminRecords() {
           <div className="col-12"><Button type="submit" icon={<FaFileUpload />} loading={saving}>{saving ? "Uploading…" : "Upload"}</Button></div>
         </form>
       </Card>
-      <div className="inbox-toolbar mt-3">
-        {input}
-        <div className="chip-row">{["all", "document", "image", "video"].map((k) => <button type="button" key={k} className={`chip ${kind === k ? "is-active" : ""}`} onClick={() => setKind(k)}>{k}</button>)}</div>
-      </div>
       {loading ? <PageLoader /> : (
         <DataTable
           columns={[
@@ -510,7 +498,13 @@ export function AdminRecords() {
             { header: "Uploaded", cell: (r) => <>{when(r.createdAt)}<br /><small className="text-muted">{r.uploadedBy}</small></> },
             { header: "", cell: (r) => <span className="row-actions"><Button size="sm" variant="outline" icon={<FaDownload />} onClick={() => downloadFile(`/records/${r._id}/file`, r.originalName).catch((err) => toast.error(err.message))}>Download</Button><button type="button" className="icon-btn danger" onClick={() => remove(r)} aria-label="Delete"><FaTrash /></button></span> },
           ]}
-          rows={filtered}
+          rows={rows}
+          name="records"
+          fields={[
+            field("Title", (r) => r.title), field("Category", (r) => r.category, true), field("Type", (r) => r.kind, true),
+            field("File", (r) => r.originalName), field("Description", (r) => r.description), field("Size", (r) => size(r.size)),
+            field("Uploaded by", (r) => r.uploadedBy, true), dated("Uploaded", (r) => r.createdAt),
+          ]}
           empty={<EmptyState title="No records yet" description="Uploaded files appear here." />}
         />
       )}

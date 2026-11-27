@@ -18,6 +18,7 @@ import { AdminLayout, AdminDashboard, AdminResource, AdminComplaints, AdminMessa
 import AdminSettings from "./routes/AdminSettings";
 import { AdminElections, AdminElectionDetail } from "./routes/AdminElections";
 import { StudentElections, VotePage } from "./routes/Voting";
+import AdminPrograms from "./routes/AdminPrograms";
 import AdminAuditLogs from "./routes/AdminAuditLogs";
 import { useVisitLog } from "./lib/visits";
 import { useFormValidation } from "./lib/formValidation";
@@ -69,6 +70,7 @@ function App() {
         <Route path="messages" element={<AdminMessages />} />
         <Route path="settings" element={<AdminSettings />} />
         <Route path="audit-logs" element={<AdminAuditLogs />} />
+        <Route path="programs" element={<AdminPrograms />} />
         <Route path="elections" element={<AdminElections />} />
         <Route path="elections/:id" element={<AdminElectionDetail />} />
         <Route path="notifications" element={<NotificationsPage />} />

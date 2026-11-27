@@ -5,6 +5,7 @@ import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from 
 import { z } from 'zod';
 import { store } from '../store.js';
 import { receiveFile, removeFile, saveFile } from '../services/storage.js';
+import { PROGRAM_MESSAGE, activePrograms } from '../services/definitions.js';
 import { googleReady, verifyGoogleCredential } from '../googleAuth.js';
 import { appUrl, sendEmail } from '../lib/mailer.js';
 import { EMAIL_RULE_MESSAGE, handle, isUniversityEmail, optionalPhone, strongPassword, text, universityEmail, validate } from '../lib/validation.js';
@@ -60,7 +61,7 @@ export default function authRoutes({ studentView, notify }) {
   /* Registration: the account is only created after the emailed code is confirmed. */
   const registration = z.object({
     fullName: text(100), studentId: text(100), email: universityEmail, password: strongPassword,
-    phone: optionalPhone, departmentLevel: z.string().trim().max(100).optional(),
+    phone: optionalPhone, departmentLevel: z.string().trim().max(100).optional(), programme: z.string().trim().max(150).optional(),
     acceptTerms: z.literal(true, { error: 'You must agree to the Terms of Use and Privacy Policy.' }),
   });
   const issueCode = async (email, fullName) => {
@@ -80,6 +81,8 @@ export default function authRoutes({ studentView, notify }) {
   router.post('/student/register', limiter(10, 'Too many registration attempts. Try again later.'), validate(registration), handle(async (req, res) => {
     const { password, acceptTerms: _accepted, ...profile } = req.body;
     if (!(await isVerifiedStudent(profile.email))) return res.status(403).json({ message: NOT_VERIFIED });
+    const programs = await activePrograms();
+    if (programs.length && !programs.includes(profile.programme)) return res.status(400).json({ message: PROGRAM_MESSAGE });
     if (await isTaken(profile.email, profile.studentId)) return res.status(409).json({ message: 'An account already exists with this email or student ID.' });
     const pendingCode = await issueCode(profile.email, profile.fullName);
     for (const old of (await store.all('emailCodes')).filter((item) => item.email === profile.email)) await store.remove('emailCodes', old._id);
@@ -217,9 +220,15 @@ export default function authRoutes({ studentView, notify }) {
   router.post('/signout', (req, res) => res.status(204).end());
   router.patch('/student/me', studentAuth, validate(z.object({
     fullName: text(100).optional(), phone: optionalPhone, departmentLevel: z.string().trim().max(100).optional(),
+    programme: z.string().trim().max(150).optional(),
   })), handle(async (req, res) => {
     // The ID card keeps the name shown after registration, so keep both in step.
     const patch = { ...req.body };
+    const current = studentView(req.student).programme;
+    if (!patch.programme || patch.programme === current) delete patch.programme;
+    else if (req.student.registrationCompletedAt || req.student.memberNumber) {
+      return res.status(400).json({ message: 'Your program is on your membership record. Ask an executive to change it.' });
+    } else if (!(await activePrograms()).includes(patch.programme)) return res.status(400).json({ message: PROGRAM_MESSAGE });
     if (patch.fullName && req.student.idCard) patch.idCard = { ...req.student.idCard, fullName: patch.fullName };
     res.json({ student: studentView(await store.update('students', req.student._id, patch)) });
   }));

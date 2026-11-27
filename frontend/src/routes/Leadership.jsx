@@ -1,6 +1,6 @@
 /** The sitting executive first, then past terms browsable by academic year. */
 import { useEffect, useState } from "react";
-import { FaArrowLeft, FaChevronRight, FaHistory, FaUserTie, FaUsers } from "react-icons/fa";
+import { FaArrowLeft, FaChevronRight, FaHistory, FaUserTie, FaUsers } from "../lib/icons";
 import { api, mediaUrl } from "../lib/api";
 import { useSeo } from "../lib/seo";
 import { EmptyState, SkeletonProfile } from "../components/UI";

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { FaBell } from "react-icons/fa";
+import { FaBell } from "../lib/icons";
 import { markAllRead, relativeTime, useNotifications } from "../lib/live";
 import { getRole } from "../lib/session";
 

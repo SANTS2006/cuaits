@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
-import { FaMoon, FaSun } from "react-icons/fa";
+import { FaMoon, FaSun } from "../lib/icons";
 
 const STORAGE_KEY = "cuaits_theme";
 const ThemeContext = createContext({ theme: "light", toggleTheme: () => {} });

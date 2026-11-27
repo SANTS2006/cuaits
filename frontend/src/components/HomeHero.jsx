@@ -1,7 +1,7 @@
 /** Home banner. The highlight card and counts come from live data; empty ones are not shown. */
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { FaArrowRight, FaBullhorn, FaCalendarAlt, FaEnvelope } from "react-icons/fa";
+import { FaArrowRight, FaBullhorn, FaCalendarAlt, FaEnvelope } from "../lib/icons";
 import { api } from "../lib/api";
 import groupPhoto from "../assets/group pic.jpg";
 import logo from "../assets/cuaits logo.jpeg";

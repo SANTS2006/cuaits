@@ -1,10 +1,9 @@
+import { usePrograms } from "../lib/programs";
+import { FaGraduationCap } from "../lib/icons";
 /** Sign in, registration with email confirmation, and password recovery. */
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import {
-  FaArrowRight, FaBullhorn, FaEnvelope, FaExclamationTriangle, FaEye, FaEyeSlash,
-  FaIdCard, FaLock, FaPhone, FaUsers, FaCheckCircle, FaKey,
-} from "react-icons/fa";
+import { FaArrowRight, FaBullhorn, FaEnvelope, FaExclamationTriangle, FaEye, FaEyeSlash, FaIdCard, FaLock, FaPhone, FaUsers, FaCheckCircle, FaKey } from "../lib/icons";
 import { post } from "../lib/api";
 import { setSession } from "../lib/session";
 import { EMAIL_NOTE, PASSWORD_NOTE, isStrongPassword, isUniversityEmail, rulesFor, PASSWORD_PATTERN } from "../lib/validate";
@@ -153,6 +152,7 @@ export function Login() {
 }
 
 export function Register() {
+  const programs = usePrograms();
   const [params] = useSearchParams();
   const next = safeNext(params.get("next"));
   const [form, setForm] = useState({ fullName: "", studentId: "", email: "", phone: "", password: "", confirm: "" });
@@ -205,6 +205,18 @@ export function Register() {
       <form onSubmit={submit}>
         <Field label="Full name" icon={<FaUsers />} required maxLength={100} autoComplete="name" value={form.fullName} onChange={set("fullName")} placeholder="Enter your full name" />
         <Field label="Student ID" icon={<FaIdCard />} required maxLength={100} value={form.studentId} onChange={set("studentId")} placeholder="Enter your student ID" />
+        {programs.length > 0 && (
+          <label className="login-field">
+            <span>Program</span>
+            <span className="login-input">
+              <FaGraduationCap />
+              <select required value={form.programme || ""} onChange={set("programme")}>
+                <option value="">Choose your program</option>
+                {programs.map((p) => <option key={p} value={p}>{p}</option>)}
+              </select>
+            </span>
+          </label>
+        )}
         <Field label="University email" type="email" icon={<FaEnvelope />} note={EMAIL_NOTE} required autoComplete="email" value={form.email} onChange={set("email")} placeholder="Enter your university email" />
         <Field label="Phone number (optional)" type="tel" icon={<FaPhone />} autoComplete="tel" value={form.phone} onChange={set("phone")} placeholder="Enter your phone number" />
         <Field label="Password" type="password" icon={<FaLock />} note={PASSWORD_NOTE} required pattern={PASSWORD_PATTERN} id="register-password" autoComplete="new-password" value={form.password} onChange={set("password")} placeholder="Enter your password" />

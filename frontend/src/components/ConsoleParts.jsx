@@ -31,7 +31,7 @@ export const TopbarLogo = ({ to }) => (
   <Link to={to} className="console-topbar-logo" aria-label="CUAITS dashboard"><img src={logo} alt="" width={34} height={34} /></Link>
 );
 
-export function SidebarProfile({ name, email, studentId, role, photo, to }) {
+export function SidebarProfile({ name, email, studentId, programme, role, photo, to }) {
   return (
     <Link to={to} className="sidebar-profile">
       <Avatar name={name} photo={photo} />
@@ -39,6 +39,7 @@ export function SidebarProfile({ name, email, studentId, role, photo, to }) {
         <strong>{name}</strong>
         <small>{email}</small>
         {studentId && <small>ID: {studentId}</small>}
+        {programme && <small title={programme}>{programme}</small>}
         <em>{role}</em>
       </span>
     </Link>

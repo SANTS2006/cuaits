@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { FaHome, FaArrowLeft } from "react-icons/fa";
+import { FaHome, FaArrowLeft } from "../lib/icons";
 
 export default function NotFound() {
   return (

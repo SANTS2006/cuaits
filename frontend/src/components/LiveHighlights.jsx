@@ -1,7 +1,7 @@
 /** Home page introductions to leadership, events and the shop, with live previews. */
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { FaArrowRight, FaCalendarAlt, FaShoppingBag, FaUser } from "react-icons/fa";
+import { FaArrowRight, FaCalendarAlt, FaShoppingBag, FaUser } from "../lib/icons";
 import { api, mediaUrl } from "../lib/api";
 
 export default function LiveHighlights() {

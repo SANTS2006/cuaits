@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, Navigate } from "react-router-dom";
-import { FaCheckCircle, FaEyeSlash, FaGraduationCap, FaHandsHelping, FaPaperPlane, FaShieldAlt, FaBuilding, FaExclamationCircle, FaEllipsisH, FaReply } from "react-icons/fa";
+import { FaCheckCircle, FaEyeSlash, FaGraduationCap, FaHandsHelping, FaPaperPlane, FaShieldAlt, FaBuilding, FaExclamationCircle, FaEllipsisH, FaReply } from "../lib/icons";
 import { studentApi } from "../lib/api";
 import { getToken, getUser } from "../lib/session";
 import { useSeo } from "../lib/seo";

@@ -313,10 +313,10 @@ a, a:hover, a:focus, a:active, .btn-link:hover, .dash-view-all:hover, .login-for
 .site-header .notif-count { position: absolute; top: -5px; right: -5px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 99px; display: grid; place-items: center; background: #e5484d; color: #fff; font-size: 0.66rem; font-weight: 800; }
 .site-drawer-head .icon-btn { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text-primary); cursor: pointer; }
 
-/* Layout width: pages and console content use 85% of the width, with small padding. */
-.container { width: 85%; max-width: none; padding-left: 0.75rem; padding-right: 0.75rem; }
+/* Layout width: pages and console content use 90% of the width, with small padding. */
+.container { width: 90%; max-width: none; padding-left: 0.75rem; padding-right: 0.75rem; }
 .container .container { width: 100%; padding-left: 0; padding-right: 0; }
-.admin-v2-content { width: 85%; max-width: none; margin: 0 auto; padding: 1rem 0.75rem; }
+.admin-v2-content { width: 90%; max-width: none; margin: 0 auto; padding: 1rem 0.75rem; }
 @media (max-width: 991px) { .container, .admin-v2-content { width: 100%; padding-left: 0.85rem; padding-right: 0.85rem; } }
 
 .ui-password { position: relative; display: block; }
@@ -401,3 +401,119 @@ form [aria-invalid="true"] { border-color: #d92d20 !important; outline-color: #d
 .ballot-card > span { display: grid; align-content: start; gap: 4px; overflow-wrap: anywhere; }
 .ballot-card small { color: var(--text-secondary); }
 .ballot-card input { justify-self: center; width: 22px; height: 22px; }
+
+/* The signed-in system (dashboards and voting) uses 90% of the width. */
+@media (min-width: 992px) { .vote-page > .container { width: 90%; } }
+
+/* Light mode: black, high-contrast text. */
+:root:not([data-theme="dark"]) {
+  --text-primary: #000000; --text-secondary: #0d0d0d; --text-muted: #1f1f1f;
+  --gray-400: #5c5c66; --gray-500: #26262b; --gray-600: #141418;
+  --bs-body-color: #000000; --bs-secondary-color: #1f1f1f; --bs-heading-color: #000000;
+}
+:root:not([data-theme="dark"]) .text-muted { color: var(--text-muted) !important; }
+:root:not([data-theme="dark"]) ::placeholder { color: #5c5c66; opacity: 1; }
+.dash-greeting-sub { font-size: 1.05rem; font-weight: 600; }
+.dash-greeting-name { font-size: clamp(1.6rem, 3.2vw, 2.15rem); }
+.dash-greeting-caption { font-size: 1rem; font-weight: 500; }
+
+/* ---------- Autofill: browser-filled values stay readable in both themes ---------- */
+input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:focus,
+select:-webkit-autofill, textarea:-webkit-autofill {
+  -webkit-text-fill-color: var(--text-primary) !important;
+  caret-color: var(--text-primary);
+  -webkit-box-shadow: 0 0 0 1000px var(--surface) inset !important;
+  box-shadow: 0 0 0 1000px var(--surface) inset !important;
+  background-clip: content-box;
+  transition: background-color 100000s ease-in-out 0s;
+}
+input:autofill { color: var(--text-primary) !important; }
+/* The highlighted suggestion shown before a choice is confirmed. */
+input:-internal-autofill-previewed, input::-webkit-contacts-auto-fill-button { -webkit-text-fill-color: var(--text-primary) !important; }
+input:-internal-autofill-previewed { color: var(--text-primary) !important; }
+.paper-form input:-webkit-autofill { -webkit-text-fill-color: #111 !important; -webkit-box-shadow: 0 0 0 1000px #fff inset !important; box-shadow: 0 0 0 1000px #fff inset !important; }
+input::selection, textarea::selection { background: #3b2a8c; color: #fff; }
+input[type="file"] { color: var(--text-primary); }
+input[type="file"]::file-selector-button {
+  margin-right: 12px; padding: 7px 14px; border: 1px solid var(--border-strong); border-radius: 8px;
+  background: var(--surface-muted); color: var(--text-primary) !important; font-weight: 600; cursor: pointer;
+}
+
+/* ---------- Public and long-form pages also use the full 90% ---------- */
+.legal-body, .vote-page > .container { max-width: none; }
+
+/* ---------- Modern form controls ---------- */
+.ui-input, .ui-select, .ui-textarea, .form-control, .form-select {
+  min-height: 46px; padding: 0.65rem 0.9rem; border-radius: 12px; border: 1.5px solid var(--border-strong);
+  background-color: var(--surface); color: var(--text-primary); font-size: 0.95rem; transition: border-color 150ms, box-shadow 150ms;
+}
+.ui-textarea { min-height: 96px; }
+.ui-input:hover:not(:disabled), .ui-select:hover:not(:disabled), .ui-textarea:hover:not(:disabled) { border-color: var(--primary-400); }
+.ui-input:focus, .ui-select:focus, .ui-textarea:focus, .form-control:focus, .form-select:focus { outline: 0; border-color: var(--primary-500); box-shadow: 0 0 0 4px rgba(91, 66, 190, 0.18); }
+.ui-input:disabled, .ui-select:disabled { background-color: var(--surface-muted); cursor: not-allowed; }
+.ui-field-label { font-weight: 600; font-size: 0.86rem; color: var(--text-primary); }
+.login-input select { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: inherit; }
+.login-input select option { color: #111; }
+.paper-line select { flex: 1; min-width: 0; border: 0; border-bottom: 1px solid #555; background: #fff; color: #111; }
+
+/* ---------- Cards ---------- */
+.ui-card, .stat-tile, .content-card, .feature-card, .settings-section, .modern-card { border-radius: 18px; border: 1px solid var(--border); box-shadow: 0 1px 2px rgba(20, 20, 40, 0.04), 0 10px 30px -18px rgba(40, 28, 89, 0.25); }
+.ui-card-hover:hover, .election-grid > .ui-card:hover { transform: translateY(-3px); box-shadow: 0 18px 40px -22px rgba(40, 28, 89, 0.45); }
+.election-grid > .ui-card, .ui-card-hover { transition: transform 180ms, box-shadow 180ms; }
+.avatar-program { max-width: 190px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.lucide { flex-shrink: 0; vertical-align: -0.125em; }
+
+/* ---------- Tables, filters and exports ---------- */
+.table-card { display: grid; gap: 12px; min-width: 0; }
+.table-filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; padding: 14px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
+.inbox-page > .table-filters { margin-bottom: 10px; }
+.table-search { display: flex; align-items: center; gap: 8px; flex: 1 1 240px; height: 42px; margin: 0; padding: 0 12px; border: 1.5px solid var(--border-strong); border-radius: 12px; background: var(--surface); color: var(--text-secondary); }
+.table-search:focus-within { border-color: var(--primary-500); box-shadow: 0 0 0 4px rgba(91, 66, 190, 0.18); }
+.table-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text-primary); }
+.table-filter { display: grid; gap: 3px; margin: 0; flex: 0 1 170px; min-width: 130px; }
+.table-filter span { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary); }
+.table-filter :is(select, input) { width: 100%; height: 42px; padding: 0 10px; border: 1.5px solid var(--border-strong); border-radius: 12px; background: var(--surface); color: var(--text-primary); }
+.table-clear { display: inline-flex; align-items: center; gap: 5px; height: 42px; padding: 0 12px; border: 0; border-radius: 12px; background: transparent; color: var(--danger-500); font-weight: 600; cursor: pointer; }
+.table-export { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 2px; }
+.table-export > span:first-child { margin-right: auto; font-size: 0.86rem; font-weight: 600; color: var(--text-secondary); }
+.table-scope { display: inline-flex; padding: 3px; border-radius: 12px; background: var(--surface-muted); }
+.table-scope button { padding: 6px 12px; border: 0; border-radius: 9px; background: transparent; color: var(--text-secondary); font-size: 0.82rem; font-weight: 600; cursor: pointer; }
+.table-scope button[aria-pressed="true"] { background: var(--surface); color: var(--text-primary); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14); }
+.table-export-buttons { display: inline-flex; gap: 8px; flex-wrap: wrap; }
+.table-export-buttons button { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border: 1px solid var(--border-strong); border-radius: 11px; background: var(--surface); color: var(--text-primary); font-size: 0.84rem; font-weight: 600; cursor: pointer; }
+.table-export-buttons button:hover:not(:disabled) { border-color: var(--primary-500); background: var(--surface-muted); }
+.table-export-buttons button:disabled { opacity: 0.45; cursor: not-allowed; }
+.ui-datatable { overflow-x: auto; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: 0 10px 30px -22px rgba(40, 28, 89, 0.35); }
+.ui-datatable .ui-th { padding: 13px 16px; background: var(--surface-muted); color: var(--text-primary); font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; white-space: nowrap; }
+.ui-datatable .ui-td { padding: 13px 16px; vertical-align: middle; }
+.ui-datatable .ui-tr:hover > td { background: var(--surface-muted); }
+.ui-tr.is-clickable { cursor: pointer; }
+.ui-tr.is-clickable:focus-visible { outline: 2px solid var(--primary-500); outline-offset: -2px; }
+.student-cell { display: inline-flex; align-items: center; gap: 10px; }
+/* On phones each row becomes a card. */
+@media (max-width: 640px) {
+  .ui-datatable { border: 0; background: transparent; box-shadow: none; overflow: visible; }
+  .ui-datatable table, .ui-datatable tbody, .ui-datatable tr, .ui-datatable td { display: block; width: 100%; }
+  .ui-datatable thead { display: none; }
+  .ui-datatable .ui-tr { margin-bottom: 10px; padding: 6px 0; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
+  .ui-datatable .ui-td { display: flex; justify-content: space-between; gap: 12px; padding: 7px 14px; border: 0; text-align: right; overflow-wrap: anywhere; }
+  .ui-datatable .ui-td[data-label]:not([data-label=""])::before { content: attr(data-label); font-size: 0.7rem; font-weight: 700; text-transform: uppercase; text-align: left; color: var(--text-secondary); }
+  .ui-datatable .ui-td > * { min-width: 0; }
+  .table-filter { flex: 1 1 140px; }
+}
+
+/* ---------- Student details dialog ---------- */
+.student-details { display: grid; gap: 18px; }
+.student-details header { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.student-details h3 { margin: 0; font-size: 1.25rem; }
+.student-details header p { margin: 2px 0 6px; color: var(--text-secondary); }
+.student-details h4 { margin: 0 0 8px; font-size: 0.78rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; }
+.student-details dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin: 0; }
+.student-details dl > div { padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-muted); }
+.student-details dt { font-size: 0.72rem; font-weight: 600; color: var(--text-secondary); }
+.student-details dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; white-space: pre-wrap; }
+.student-details dd.is-empty { font-weight: 400; font-style: italic; color: var(--text-secondary); }
+.ui-modal { max-height: 92vh; display: flex; flex-direction: column; }
+.ui-modal-body { overflow-y: auto; }
+/* The on-screen registration form also uses the full content width. */
+@media screen { .cuaits-paper { max-width: none; } }

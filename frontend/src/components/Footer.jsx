@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { FaClock, FaEnvelope, FaMapMarkerAlt, FaPhoneAlt } from "react-icons/fa";
+import { FaClock, FaEnvelope, FaMapMarkerAlt, FaPhoneAlt } from "../lib/icons";
 import { useSite } from "../lib/site";
 import { SocialLinks } from "./Navbar";
 import logo from "../assets/cuaits logo.jpeg";

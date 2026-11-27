@@ -1,6 +1,7 @@
 /** Read-only history of activity on the website and the management system. */
 import { useCallback, useEffect, useState } from "react";
-import { FaDownload, FaSyncAlt } from "react-icons/fa";
+import { FaSyncAlt } from "../lib/icons";
+import { ExportBar } from "../components/TableTools";
 import { api } from "../lib/api";
 import { PageLoader } from "../components/Loaders";
 import { Badge, Button, DataTable, EmptyState, Input, Modal, PageHeader, Pagination, Select, useToast } from "../components/UI";
@@ -9,8 +10,14 @@ const PAGE_SIZE = 25;
 const when = (value) => new Date(value).toLocaleString();
 const query = (filters, page, pageSize) => new URLSearchParams({ ...filters, page, pageSize }).toString();
 const who = (r) => r.actorName || r.actorEmail || "Visitor (not signed in)";
-// A leading quote stops spreadsheet apps from running a value as a formula.
-const cell = (value) => `"${String(value ?? "").replace(/^[=+\-@\t\r]/, "'$&").replaceAll('"', '""')}"`;
+const EXPORT_FIELDS = [
+  ["Date and time", (r) => when(r.createdAt)], ["User type", (r) => r.actorType], ["Name", (r) => r.actorName], ["Email", (r) => r.actorEmail],
+  ["Student ID", (r) => r.actorStudentId], ["Activity", (r) => r.action], ["Category", (r) => r.category], ["Result", (r) => `${r.outcome} (${r.status})`],
+  ["Request", (r) => `${r.method} ${r.path}`], ["IP address", (r) => r.ip], ["Device", (r) => r.userAgent],
+  ["Records changed", (r) => (r.changes || []).map((c) => `${c.operation} ${c.collection}: ${c.label || c.id}`).join("; ")],
+  ["Submitted details", (r) => JSON.stringify(r.details || {})],
+].map(([label, get]) => ({ label, get }));
+const NO_FILTERS = { search: "", actorType: "", category: "", outcome: "", from: "", to: "" };
 
 export default function AdminAuditLogs() {
   const toast = useToast();
@@ -19,7 +26,6 @@ export default function AdminAuditLogs() {
   const [page, setPage] = useState(1);
   const [result, setResult] = useState(null);
   const [selected, setSelected] = useState(null);
-  const [exporting, setExporting] = useState(false);
 
   const load = useCallback(() => api(`/audit-logs?${query(applied, page, PAGE_SIZE)}`)
     .then(setResult)
@@ -33,27 +39,11 @@ export default function AdminAuditLogs() {
 
   const set = (key) => (e) => setFilters((f) => ({ ...f, [key]: e.target.value }));
 
-  const exportCsv = async () => {
-    setExporting(true);
-    try {
-      const { data } = await api(`/audit-logs?${query(applied, 1, 5000)}`);
-      const columns = [
-        ["Date and time", (r) => when(r.createdAt)], ["User type", (r) => r.actorType], ["Name", (r) => r.actorName], ["Email", (r) => r.actorEmail],
-        ["Student ID", (r) => r.actorStudentId], ["Activity", (r) => r.action], ["Category", (r) => r.category], ["Result", (r) => `${r.outcome} (${r.status})`],
-        ["Request", (r) => `${r.method} ${r.path}`], ["IP address", (r) => r.ip], ["Device", (r) => r.userAgent],
-        ["Records changed", (r) => (r.changes || []).map((c) => `${c.operation} ${c.collection}: ${c.label || c.id}`).join("; ")],
-        ["Submitted details", (r) => JSON.stringify(r.details || {})],
-      ];
-      const csv = [columns.map(([name]) => cell(name)).join(","), ...data.map((r) => columns.map(([, get]) => cell(get(r))).join(","))].join("\r\n");
-      const url = URL.createObjectURL(new Blob([`﻿${csv}`], { type: "text/csv;charset=utf-8" }));
-      Object.assign(document.createElement("a"), { href: url, download: `cuaits-audit-log-${new Date().toISOString().slice(0, 10)}.csv` }).click();
-      URL.revokeObjectURL(url);
-    } catch (err) {
-      toast.error(err.message);
-    } finally {
-      setExporting(false);
-    }
-  };
+  const isFiltered = Object.values(applied).some(Boolean);
+  const [grandTotal, setGrandTotal] = useState(0);
+  useEffect(() => { api(`/audit-logs?${query(NO_FILTERS, 1, 1)}`).then((x) => setGrandTotal(x.total)).catch(() => {}); }, [result]);
+  // The export holds the newest 5,000 entries at most.
+  const fetchRows = async (scope) => (await api(`/audit-logs?${query(scope === "all" ? NO_FILTERS : applied, 1, 5000)}`)).data;
 
   const details = selected ? [
     ["Date and time", when(selected.createdAt)], ["Activity", selected.action], ["Result", `${selected.outcome} (${selected.status})`],
@@ -65,7 +55,7 @@ export default function AdminAuditLogs() {
   return (
     <div>
       <PageHeader eyebrow="SYSTEM" title="Audit logs" description="Every activity on the website and the system, with the person who did it."
-        action={<div className="d-flex gap-2"><Button variant="outline" icon={<FaSyncAlt />} onClick={load}>Refresh</Button><Button icon={<FaDownload />} loading={exporting} onClick={exportCsv}>Export CSV</Button></div>} />
+        action={<Button variant="outline" icon={<FaSyncAlt />} onClick={load}>Refresh</Button>} />
       <div className="row g-2 mb-3">
         <div className="col-md-4"><Input id="al-search" label="Search" maxLength={200} placeholder="Name, email, student ID, activity or IP" value={filters.search} onChange={set("search")} /></div>
         <div className="col-6 col-md-2"><Select id="al-actor" label="User type" value={filters.actorType} onChange={set("actorType")}>
@@ -82,7 +72,8 @@ export default function AdminAuditLogs() {
       </div>
       {!result ? <PageLoader label="Loading audit logs…" /> : (
         <>
-          <p className="text-muted">{result.total.toLocaleString()} entries</p>
+          <ExportBar name="audit-log" title="Audit log" fields={EXPORT_FIELDS} load={fetchRows} filteredCount={result.total} allCount={Math.max(grandTotal, result.total)} isFiltered={isFiltered} onError={toast.error} />
+          {Math.max(grandTotal, result.total) > 5000 && <p className="text-muted">An export includes the newest 5,000 matching entries.</p>}
           <div className="table-responsive">
             <DataTable
               columns={[

@@ -184,6 +184,31 @@ export default function adminModuleRoutes({ studentView }) {
     return res.send(contents);
   }));
 
+  /* ---------- Programs: public to read (registration needs it), executive to change ---------- */
+  const programShape = z.object({
+    name: text(150), code: z.string().trim().max(30).optional(), department: z.string().trim().max(120).optional(), active: z.boolean().optional(),
+  });
+  router.get('/programs', handle(async (req, res) => {
+    const all = (await store.all('programs')).sort((a, b) => a.name.localeCompare(b.name));
+    const executive = (await readSession(req))?.type === 'admin';
+    res.json({ data: executive ? all : all.filter((p) => p.active !== false).map(({ _id, name }) => ({ _id, name })) });
+  }));
+  const duplicateName = (res, error) => {
+    if (error.status !== 409) throw error;
+    return res.status(409).json({ message: 'A program with this name already exists.' });
+  };
+  router.post('/programs', auth, validate(programShape), handle(async (req, res) => {
+    try { return res.status(201).json({ data: await store.insert('programs', { active: true, ...req.body }) }); }
+    catch (error) { return duplicateName(res, error); }
+  }));
+  router.put('/programs/:id', auth, validate(programShape.partial()), handle(async (req, res) => {
+    try {
+      const data = await store.update('programs', req.params.id, req.body);
+      return data ? res.json({ data }) : notFound(res);
+    } catch (error) { return duplicateName(res, error); }
+  }));
+  router.delete('/programs/:id', auth, removeRoute('programs'));
+
   /* ---------- Website content ---------- */
   router.get('/site', handle(async (req, res) => {
     const { _id, createdAt, updatedAt, ...data } = await getSite();

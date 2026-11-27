@@ -1,9 +1,10 @@
 /** Executives create department elections, manage candidates, share the link and see the count. */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { FaArrowLeft, FaCopy, FaDownload, FaEdit, FaLock, FaPlus, FaSave, FaTrash, FaVoteYea } from "react-icons/fa";
+import { FaArrowLeft, FaCopy, FaDownload, FaEdit, FaLock, FaPlus, FaSave, FaTrash, FaVoteYea } from "../lib/icons";
 import { QRCodeCanvas } from "qrcode.react";
 import { api, apiForm, mediaUrl } from "../lib/api";
+import { ExportBar } from "../components/TableTools";
 import { ElectionResults, closingText } from "../components/ElectionParts";
 import { PageLoader } from "../components/Loaders";
 import { Badge, Button, Card, CardHeader, EmptyState, Input, Modal, PageHeader, Textarea, useToast } from "../components/UI";
@@ -240,6 +241,11 @@ export function AdminElectionDetail() {
           </Card>
           <Card>
             <CardHeader><h3>Results ({election.totalVotes} {election.totalVotes === 1 ? "vote" : "votes"})</h3></CardHeader>
+            <ExportBar name="election-results" title={`Results: ${election.title}`} filtered={election.candidates} all={election.candidates} onError={toast.error}
+              fields={[
+                { label: "Candidate", get: (c) => c.name }, { label: "Position", get: (c) => c.position || "Candidate" },
+                { label: "Votes", get: (c) => election.results.find((r) => r.candidateId === c.id)?.votes || 0 },
+              ]} />
             <ElectionResults election={election} />
           </Card>
         </div>

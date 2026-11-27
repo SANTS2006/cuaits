@@ -21,7 +21,7 @@ export const DEFAULT_FORMS = {
       field('nationality', 'Nationality', 'text'),
       field('religion', 'Religion', 'text'),
       core('studentId', 'Student ID number', 'text'),
-      core('programme', 'Programme of study', 'text'),
+      core('programme', 'Program', 'text'),
       core('universityEmail', 'University email', 'email'),
       core('level', 'Level', 'select', { options: ['1', '2', '3', '4'] }),
       field('modeOfStudy', 'Mode of study', 'select', { options: ['Full-time', 'Part-time'] }),
@@ -48,7 +48,7 @@ export const DEFAULT_FORMS = {
       core('photo', 'Photograph', 'photo'),
       core('fullName', 'Full name', 'text'),
       core('studentId', 'Student ID', 'text'),
-      field('programme', 'Programme', 'text'),
+      field('programme', 'Program', 'text'),
       field('level', 'Level', 'text'),
       field('sex', 'Sex', 'text'),
       field('position', 'Position', 'text'),
@@ -56,6 +56,10 @@ export const DEFAULT_FORMS = {
     ],
   },
 };
+
+/** Names students may choose from. An empty list means executives have not added any yet. */
+export const activePrograms = async () => (await store.all('programs')).filter((p) => p.active !== false).map((p) => p.name);
+export const PROGRAM_MESSAGE = 'Choose your program from the list.';
 
 export async function getForm(key) {
   const saved = await store.find('formDefinitions', (item) => item.key === key);

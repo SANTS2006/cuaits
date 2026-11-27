@@ -1,7 +1,8 @@
+import { usePrograms } from "../lib/programs";
 import { getUser, updateSession } from "../lib/session";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { FaPrint, FaUniversity } from "react-icons/fa";
+import { FaPrint, FaUniversity } from "../lib/icons";
 import { api, apiForm, studentApi, mediaUrl } from "../lib/api";
 import { MemberIdCard } from "../components/MemberIdCard";
 import { PageLoader } from "../components/Loaders";
@@ -153,7 +154,7 @@ export function StudentMembership() {
     if (state.student) {
       setStudent(state.student);
       saveStudent(state.student);
-      if (!state.registered) setForm(emptyForm(state.student));
+      if (!state.registered) setForm({ ...emptyForm(state.student), programme: state.student.programme || "" });
     }
     const open = [state.payment, state.idCardPayment].find((p) => p?._id === feeId && p.status === "pending");
     if (open) {
@@ -360,6 +361,7 @@ function CuaitsPaperForm({
   actionLabel,
   fields,
 }) {
+  const programs = usePrograms();
   const studentReq = !studentLocked;
   const definition = (id) => fields?.find((f) => f.id === id);
   const on = (id) => !fields || definition(id)?.enabled !== false && Boolean(definition(id));
@@ -401,7 +403,15 @@ function CuaitsPaperForm({
 
       <h3>Academic Information</h3>
       {on("studentId") && <PaperLine placeholder="Enter your student id number" label="Student ID Number" required={need("studentId")} readOnly={studentLocked} value={form.studentId} onChange={set("studentId")} />}
-      {on("programme") && <PaperLine placeholder="Enter your program" label="Program" required={need("programme")} readOnly={studentLocked} value={form.programme} onChange={set("programme")} />}
+      {on("programme") && (!studentLocked && programs.length > 0 ? (
+        <label className="paper-line">
+          <span>Program:</span>
+          <select required={need("programme")} value={programs.includes(form.programme) ? form.programme : ""} onChange={set("programme")}>
+            <option value="">Choose your program</option>
+            {programs.map((p) => <option key={p} value={p}>{p}</option>)}
+          </select>
+        </label>
+      ) : <PaperLine placeholder="Enter your program" label="Program" required={need("programme")} readOnly={studentLocked} value={form.programme} onChange={set("programme")} />)}
       {on("universityEmail") && <PaperLine pattern={EMAIL_PATTERN} title={EMAIL_NOTE} placeholder="Enter a central.edu.sl email" label="University Email Address" type="email" required={need("universityEmail")} readOnly={studentLocked} value={form.universityEmail} onChange={set("universityEmail")} />}
       {on("level") && <PaperTicks label="Year" name="level" value={form.level} options={options("level", ["1", "2", "3", "4"])} onChange={set("level")} required={need("level")} disabled={studentLocked} />}
       {on("modeOfStudy") && <PaperTicks label="Mode of Study" name="modeOfStudy" value={form.modeOfStudy} options={options("modeOfStudy", ["Full-time", "Part-time"])} onChange={set("modeOfStudy")} required={need("modeOfStudy")} disabled={studentLocked} />}

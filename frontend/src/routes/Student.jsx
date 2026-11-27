@@ -1,13 +1,10 @@
+import { usePrograms } from "../lib/programs";
+import { ExportBar, FilterBar, useTableTools } from "../components/TableTools";
 import { useSeo } from "../lib/seo";
 import { getToken, getUser, updateSession } from "../lib/session";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
-import {
-  FaBell, FaHome, FaIdCard, FaRegCommentDots, FaSignOutAlt, FaUserCog,
-  FaEnvelope, FaLock, FaEye, FaEyeSlash, FaSpinner, FaArrowRight, FaExclamationTriangle,
-  FaUsers, FaBullhorn, FaBars, FaSearch, FaCalendarAlt, FaCog, FaChevronRight,
-  FaArrowUp, FaArrowDown, FaMinus, FaInbox, FaPlus, FaTimes, FaMapMarkerAlt, FaShoppingBag, FaBox, FaVoteYea,
-} from "react-icons/fa";
+import { FaBell, FaHome, FaIdCard, FaRegCommentDots, FaSignOutAlt, FaUserCog, FaEnvelope, FaLock, FaEye, FaEyeSlash, FaSpinner, FaArrowRight, FaExclamationTriangle, FaUsers, FaBullhorn, FaBars, FaSearch, FaCalendarAlt, FaCog, FaChevronRight, FaArrowUp, FaArrowDown, FaMinus, FaInbox, FaPlus, FaTimes, FaMapMarkerAlt, FaShoppingBag, FaBox, FaVoteYea } from "../lib/icons";
 import { api, studentApi } from "../lib/api";
 import { GoogleSignIn } from "../components/GoogleSignIn";
 import { NotificationBell } from "../components/NotificationBell";
@@ -72,22 +69,6 @@ function Sparkline({ data = [], color = "var(--primary-500)" }) {
   );
 }
 
-function useFilteredPage(items, { search = "", filter = "all", pageSize = 8, filterKey }) {
-  const [page, setPage] = useState(1);
-  const filtered = useMemo(() => {
-    let out = items || [];
-    if (search.trim()) {
-      const q = search.trim().toLowerCase();
-      out = out.filter((it) => Object.values(it).some((v) => v != null && String(v).toLowerCase().includes(q)));
-    }
-    if (filterKey && filter !== "all") out = out.filter((it) => it[filterKey] === filter);
-    return out;
-  }, [items, search, filter, filterKey]);
-  const total = filtered.length;
-  const paged = useMemo(() => filtered.slice((page - 1) * pageSize, page * pageSize), [filtered, page, pageSize]);
-  useEffect(() => { setPage(1); }, [search, filter]);
-  return { page, setPage, total, paged };
-}
 
 const sidebarNav = [
   { section: "Main" },
@@ -154,7 +135,7 @@ export function StudentLayout() {
             ),
           )}
         </nav>
-        <SidebarProfile name={student?.fullName || "Student"} email={student?.email} studentId={student?.studentId} role="Student" photo={student?.photo || student?.avatar} to="/dashboard/settings" />
+        <SidebarProfile name={student?.fullName || "Student"} email={student?.email} studentId={student?.studentId} programme={student?.programme} role="Student" photo={student?.photo || student?.avatar} to="/dashboard/settings" />
         <button type="button" onClick={logout} className="sidebar-signout"><FaSignOutAlt /> <span>Sign out</span></button>
       </aside>
 
@@ -175,6 +156,7 @@ export function StudentLayout() {
               <div className="admin-v2-avatar-meta d-none d-md-flex">
                 <strong>{student?.fullName || "Student"}</strong>
                 <span>{student?.studentId || "Student"}</span>
+                {student?.programme && <span className="avatar-program">{student.programme}</span>}
               </div>
             </button>
             {avatarOpen && (
@@ -183,6 +165,7 @@ export function StudentLayout() {
                   <strong>{student?.fullName}</strong>
                   <small>{student?.email}</small>
                   {student?.studentId && <small>ID: {student.studentId}</small>}
+                  {student?.programme && <small>{student.programme}</small>}
                 </div>
                 <button className="menu-item" onClick={() => { setAvatarOpen(false); nav("/dashboard/settings"); }}>
                   <FaCog /> Settings
@@ -480,6 +463,12 @@ export function StudentEvents() {
                 : <Link to={`/events/${r._id}`} className="ui-btn ui-btn-primary ui-btn-sm"><span>{r.registrationEnabled ? "Register" : "View"}</span></Link>) },
             ]}
             rows={upcoming}
+            name="upcoming-events"
+            fields={[
+              { label: "Event", get: (r) => r.title }, { label: "Location", filter: true, get: (r) => r.location },
+              { label: "Starts", filter: "date", raw: (r) => r.startDate, get: (r) => new Date(r.startDate).toLocaleString() },
+              { label: "My status", filter: true, get: (r) => (registered.has(r._id) ? "Registered" : "Not registered") },
+            ]}
             empty={<EmptyState icon={<FaCalendarAlt />} title="No upcoming events" description="Check back soon." />}
           />
           <h2 className="section-title">My registrations</h2>
@@ -490,6 +479,12 @@ export function StudentEvents() {
               { header: "Details given", cell: (r) => Object.values(r.answers || {}).map((a) => `${a.label}: ${a.value}`).join(", ") || "—" },
             ]}
             rows={state.registrations}
+            name="my-event-registrations"
+            fields={[
+              { label: "Event", filter: true, get: (r) => r.eventTitle },
+              { label: "Registered", filter: "date", raw: (r) => r.rsvpedAt, get: (r) => new Date(r.rsvpedAt).toLocaleString() },
+              { label: "Details given", get: (r) => Object.values(r.answers || {}).map((a) => `${a.label}: ${a.value}`).join(", ") },
+            ]}
             empty={<EmptyState icon={<FaInbox />} title="No registrations yet" description="Events you register for appear here." />}
           />
         </>
@@ -499,12 +494,17 @@ export function StudentEvents() {
 }
 
 export { StudentMembership } from "./Membership.jsx";
+const COMPLAINT_FIELDS = [
+  { label: "Category", filter: true, get: (r) => r.category }, { label: "Status", get: (r) => title(r.status) },
+  { label: "Submitted", filter: "date", raw: (r) => r.submittedAt || r.createdAt, get: (r) => new Date(r.submittedAt || r.createdAt).toLocaleString() },
+  { label: "Message", get: (r) => r.message }, { label: "Executive reply", get: (r) => r.response },
+];
+
 export function StudentComplaints() {
   const student = readStudent();
   const toast = useToast();
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState([]);
-  const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
   const [selectedId, setSelectedId] = useState(null);
   const [modalOpen, setModalOpen] = useState(false);
@@ -521,7 +521,13 @@ export function StudentComplaints() {
 
   useEffect(load, [load]);
 
-  const { page, setPage, total, paged } = useFilteredPage(items, { search, filter: status, filterKey: "status" });
+  const shown = useMemo(() => (status === "all" ? items : items.filter((r) => r.status === status)), [items, status]);
+  const tools = useTableTools(shown, COMPLAINT_FIELDS);
+  const [page, setPage] = useState(1);
+  const filterKey = `${tools.key}|${status}`;
+  useEffect(() => { setPage(1); }, [filterKey]);
+  const total = tools.filtered.length;
+  const paged = tools.filtered.slice((page - 1) * 8, page * 8);
   const selected = useMemo(() => items.find((i) => i._id === selectedId) || null, [items, selectedId]);
   const statuses = ["all", "open", "in-review", "resolved"];
 
@@ -554,10 +560,6 @@ export function StudentComplaints() {
         action={<Button variant="primary" size="md" icon={<FaPlus />} onClick={() => setModalOpen(true)}>New complaint</Button>}
       />
       <div className="inbox-toolbar">
-        <div className="ar-search-wrap">
-          <FaSearch className="ar-search-icon" />
-          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search complaints…" className="ar-search-input" />
-        </div>
         <div className="inbox-filters">
           {statuses.map((s) => (
             <button key={s} onClick={() => setStatus(s)} className={`inbox-filter-btn ${status === s ? "active" : ""}`}>
@@ -565,9 +567,10 @@ export function StudentComplaints() {
             </button>
           ))}
         </div>
-        <span className="ar-count-badge">{total} items</span>
       </div>
 
+      <FilterBar tools={tools} placeholder="Search complaints…" />
+      <ExportBar name="my-complaints" title="My complaints" fields={COMPLAINT_FIELDS} filtered={tools.filtered} all={items} isFiltered={tools.active || status !== "all"} onError={toast.error} />
       <div className="inbox-layout">
         <div className={`inbox-list-col ${selected ? "inbox-split" : ""}`}>
           {loading ? <SkeletonTable rows={6} /> : paged.length === 0 ? (
@@ -660,6 +663,7 @@ export function StudentComplaints() {
 }
 
 export function StudentSettings() {
+  const programs = usePrograms();
   const toast = useToast();
   const [form, setForm] = useState(readStudent() || {});
   const [saving, setSaving] = useState(false);
@@ -675,6 +679,7 @@ export function StudentSettings() {
           fullName: form.fullName,
           phone: form.phone || "",
           departmentLevel: form.departmentLevel || "",
+          programme: form.programme || "",
         }),
       });
       setForm(data.student);
@@ -713,6 +718,7 @@ export function StudentSettings() {
             {[
               { label: "Full name", value: student?.fullName },
               { label: "Student ID", value: student?.studentId },
+              { label: "Program", value: student?.programme || "Not set" },
               { label: "Email address", value: student?.email },
             ].map((r) => (
               <div key={r.label} className="settings-field-row">
@@ -734,6 +740,14 @@ export function StudentSettings() {
               <Input label="Student ID" disabled value={form.studentId || ""} />
               <Input label="Email" disabled value={form.email || ""} />
               <Input label="Phone" value={form.phone || ""} onChange={(e) => setForm({ ...form, phone: e.target.value })} type="tel" />
+              {student?.registrationCompletedAt || student?.memberNumber || !programs.length ? (
+                <Input label="Program" disabled value={form.programme || ""} placeholder="Not set" />
+              ) : (
+                <Select id="me-program" label="Program" value={form.programme || ""} onChange={(e) => setForm({ ...form, programme: e.target.value })}>
+                  <option value="">Choose your program</option>
+                  {programs.map((p) => <option key={p} value={p}>{p}</option>)}
+                </Select>
+              )}
               <Input label="Department / level" value={form.departmentLevel || ""} onChange={(e) => setForm({ ...form, departmentLevel: e.target.value })} />
               <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 8 }}>
                 <Button type="submit" variant="primary" loading={saving}>{saving ? "Saving…" : "Save changes"}</Button>

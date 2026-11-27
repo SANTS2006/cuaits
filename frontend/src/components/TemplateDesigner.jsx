@@ -1,6 +1,6 @@
 /** Executives upload a picture of the form or ID card and drag each detail into place. */
 import { useRef, useState } from "react";
-import { FaEye, FaFileUpload, FaPlus, FaSave, FaTrash } from "react-icons/fa";
+import { FaEye, FaFileUpload, FaPlus, FaSave, FaTrash } from "../lib/icons";
 import { api, apiForm, mediaUrl } from "../lib/api";
 import { SAMPLE_STUDENT, hasTemplate, placeableFields, sheetValues } from "../lib/sheet";
 import { PlacementContent, TemplateSheet, boxStyle } from "./TemplateSheet";

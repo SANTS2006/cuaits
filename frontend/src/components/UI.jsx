@@ -1,7 +1,8 @@
 import { EMAIL_NOTE, placeholderFor, rulesFor } from "../lib/validate";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { FaCheck, FaExclamationTriangle, FaTimes, FaInfoCircle, FaSpinner, FaChevronLeft, FaChevronRight, FaEye, FaEyeSlash } from "react-icons/fa";
+import { ExportBar, FilterBar, useTableTools } from "./TableTools";
+import { FaCheck, FaExclamationTriangle, FaTimes, FaInfoCircle, FaSpinner, FaChevronLeft, FaChevronRight, FaEye, FaEyeSlash } from "../lib/icons";
 
 /* ─────────────────────────────────────────────────────────────────────
  *  Button
@@ -357,7 +358,40 @@ export function useToast() {
 /* ─────────────────────────────────────────────────────────────────────
  *  DataTable
  * ───────────────────────────────────────────────────────────────────── */
-export function DataTable({ columns, rows, empty, className = "" }) {
+/**
+ * With `fields`, the table gains search, filters, CSV/Excel/PDF export and pages.
+ * `rows` may already be narrowed by buttons on the page; pass the unnarrowed list as `allRows`.
+ */
+export function DataTable({ fields, ...props }) {
+  return fields ? <ToolsTable fields={fields} {...props} /> : <PlainTable {...props} />;
+}
+
+function ToolsTable({ fields, rows, allRows, name, title, pageSize = 10, searchPlaceholder, ...rest }) {
+  const toast = useToast();
+  const tools = useTableTools(rows, fields);
+  const [page, setPage] = useState(1);
+  const [lastKey, setLastKey] = useState("");
+  const key = `${tools.key}|${rows.length}`;
+  if (key !== lastKey) {
+    setLastKey(key);
+    setPage(1);
+  }
+  const everything = allRows || rows;
+  const current = Math.min(page, Math.max(1, Math.ceil(tools.filtered.length / pageSize)));
+  return (
+    <div className="table-card">
+      <FilterBar tools={{ ...tools, fields: tools.fields.filter((f) => !f.exportOnly) }} placeholder={searchPlaceholder} />
+      <ExportBar name={name} title={title} fields={fields} filtered={tools.filtered} all={everything} isFiltered={tools.active || everything.length !== rows.length} onError={toast.error} />
+      <PlainTable {...rest} rows={tools.filtered.slice((current - 1) * pageSize, current * pageSize)}
+        empty={rows.length ? <EmptyState title="No matching records" description="Change or clear the filters." /> : rest.empty} />
+      <Pagination page={current} pageSize={pageSize} total={tools.filtered.length} onChange={setPage} />
+    </div>
+  );
+}
+
+function PlainTable({ columns, rows, empty, className = "", onRowClick }) {
+  // Buttons and links inside a clickable row keep their own action.
+  const open = (row) => (event) => { if (!event.target.closest("button, a, input, select, label")) onRowClick(row); };
   return (
     <div className={`ui-datatable ${className}`}>
       <table className="table mb-0 align-middle">
@@ -375,9 +409,10 @@ export function DataTable({ columns, rows, empty, className = "" }) {
             <tr><td colSpan={columns.length} style={{ padding: 0 }}>{empty}</td></tr>
           ) : (
             rows.map((row, ri) => (
-              <tr key={ri} className="ui-tr">
+              <tr key={row._id || row.id || ri} className={`ui-tr ${onRowClick ? "is-clickable" : ""}`}
+                {...(onRowClick ? { onClick: open(row), tabIndex: 0, onKeyDown: (e) => { if (e.key === "Enter" && e.target === e.currentTarget) onRowClick(row); } } : {})}>
                 {columns.map((c, ci) => (
-                  <td key={ci} className={`ui-td ${c.className || ""}`}>
+                  <td key={ci} data-label={typeof c.header === "string" ? c.header : ""} className={`ui-td ${c.className || ""}`}>
                     {c.cell ? c.cell(row, ri) : row[c.accessor]}
                   </td>
                 ))}

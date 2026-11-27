@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FaCheckCircle, FaClock, FaEnvelope, FaMapMarkerAlt, FaPaperPlane, FaPhoneAlt } from "react-icons/fa";
+import { FaCheckCircle, FaClock, FaEnvelope, FaMapMarkerAlt, FaPaperPlane, FaPhoneAlt } from "../lib/icons";
 import { post } from "../lib/api";
 import { useSite } from "../lib/site";
 import { useSeo } from "../lib/seo";

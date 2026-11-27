@@ -9,7 +9,7 @@ import { createCheckoutSession, monimeReady, toMinorUnits } from '../monime.js';
 import { appUrl } from '../lib/mailer.js';
 import { cancelCheckout, cancelPending, markPaid, syncCheckout } from '../services/payments.js';
 import { acceptUpload, commitUpload } from '../services/storage.js';
-import { getForm } from '../services/definitions.js';
+import { PROGRAM_MESSAGE, activePrograms, getForm } from '../services/definitions.js';
 import { notify } from '../services/notifications.js';
 import { academicYearFor, latestFormFee, nextMemberNumber, publicMemberView, registrationCard, studentView, withPayerProfile } from '../lib/members.js';
 
@@ -160,6 +160,11 @@ export default function membershipRoutes() {
   router.post('/student/membership/register', studentAuth, payLimit, requireUnlocked, acceptUpload('members', 'photo'),
     (req, res, next) => validate(registrationSchema(req.membershipForm))(req, res, next),
     (req, res, next) => (req.body.photo ? next() : res.status(400).json({ message: 'Upload a passport photograph.' })),
+    handle(async (req, res, next) => {
+      const programs = await activePrograms();
+      if (programs.length && req.body.programme !== undefined && !programs.includes(req.body.programme)) return res.status(400).json({ message: PROGRAM_MESSAGE });
+      return next();
+    }),
     commitUpload('members', 'photo'),
     handle(async (req, res) => {
       const { declaration, ...input } = req.body;

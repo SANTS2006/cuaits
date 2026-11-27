@@ -1,7 +1,7 @@
 /** Public announcements and events: matching card lists and detail pages. */
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { FaArrowLeft, FaArrowRight, FaBullhorn, FaCalendarAlt, FaCheckCircle, FaMapMarkerAlt, FaUsers } from "react-icons/fa";
+import { FaArrowLeft, FaArrowRight, FaBullhorn, FaCalendarAlt, FaCheckCircle, FaMapMarkerAlt, FaUsers } from "../lib/icons";
 import { api, mediaUrl, post } from "../lib/api";
 import { getUser } from "../lib/session";
 import { markSeen } from "../lib/site";

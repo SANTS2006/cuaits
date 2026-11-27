@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { FaArrowLeft, FaArrowRight, FaBell } from "react-icons/fa";
+import { FaArrowLeft, FaArrowRight, FaBell } from "../lib/icons";
 import { api } from "../lib/api";
 import { CHANGED_EVENT, markAllRead, relativeTime, useNotifications } from "../lib/live";
 import { Badge, Button, EmptyState, PageHeader } from "../components/UI";

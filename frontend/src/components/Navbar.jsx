@@ -1,9 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
-import {
-  FaBars, FaEnvelope, FaFacebookF, FaInstagram, FaLinkedinIn, FaPhoneAlt, FaRegEnvelope,
-  FaSignInAlt, FaThLarge, FaTimes, FaTiktok, FaWhatsapp, FaYoutube,
-} from "react-icons/fa";
+import { FaBars, FaEnvelope, FaPhoneAlt, FaRegEnvelope, FaSignInAlt, FaThLarge, FaTimes } from "../lib/icons";
+import { FaFacebookF, FaInstagram, FaLinkedinIn, FaTiktok, FaWhatsapp, FaYoutube } from "react-icons/fa";
 import { FaXTwitter } from "react-icons/fa6";
 import { ThemeToggle } from "../lib/theme";
 import { NotificationBell } from "./NotificationBell";

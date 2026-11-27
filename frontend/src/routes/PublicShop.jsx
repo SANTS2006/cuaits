@@ -1,7 +1,7 @@
 /** Public shop with Monime checkout, open to guests and signed-in students. */
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { FaCheckCircle, FaClock, FaSearch, FaShoppingBag, FaTimesCircle, FaShieldAlt } from "react-icons/fa";
+import { FaCheckCircle, FaClock, FaSearch, FaShoppingBag, FaTimesCircle, FaShieldAlt } from "../lib/icons";
 import { api, mediaUrl, post } from "../lib/api";
 import { getUser } from "../lib/session";
 import { isUniversityEmail, EMAIL_NOTE } from "../lib/validate";

@@ -1,7 +1,7 @@
 /** Student voting: the list of elections and the ballot reached by link or QR code. */
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { FaArrowLeft, FaCheckCircle, FaVoteYea } from "react-icons/fa";
+import { FaArrowLeft, FaCheckCircle, FaVoteYea } from "../lib/icons";
 import { mediaUrl, studentApi } from "../lib/api";
 import { getUser } from "../lib/session";
 import { ElectionResults, byPosition, closingText } from "../components/ElectionParts";
