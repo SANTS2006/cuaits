@@ -1,3 +1,4 @@
+import { FileDrop } from "../components/FileDrop";
 import { FaGraduationCap } from "../lib/icons";
 import { ExportBar, FilterBar, useTableTools } from "../components/TableTools";
 import { FaHistory, FaVoteYea } from "../lib/icons";
@@ -852,25 +853,12 @@ export function AdminResource({ resource }) {
               if (f.file) {
                 return (
                   <div key={f.key} className="col-12">
-                    <label className="ui-field-label">{f.label}</label>
-                    <label className="device-upload">
-                      <input
-                        type="file"
-                        accept={f.accept || "image/*"}
-                        data-max-mb="5"
-                        data-label={f.label}
-                        required={f.required && !editing}
-                        onChange={(e) => {
-                          const file = e.target.files?.[0];
-                          setImageFile(file || null);
-                          setImagePreview(file ? URL.createObjectURL(file) : (form[f.key] ? mediaUrl(form[f.key]) : ""));
-                        }}
-                      />
-                      <span className="ui-btn ui-btn-outline ui-btn-md">Choose from this device</span>
-                      <span className="device-upload-name">{imageFile ? imageFile.name : "No file chosen"}</span>
-                    </label>
-                    <p className="ui-field-hint">Pick a photo from this computer. JPG, PNG, WEBP, or GIF, up to 5 MB.</p>
-                    {imagePreview && <img src={imagePreview} alt="Preview" className="product-preview" />}
+                    <FileDrop label={f.label} file={imageFile} preview={imagePreview} accept={f.accept || "image/*"} maxMb={5} required={f.required && !editing}
+                      hint="JPG, PNG, WebP or GIF, up to 5 MB"
+                      onFile={(file) => {
+                        setImageFile(file);
+                        setImagePreview(file ? "" : (form[f.key] ? mediaUrl(form[f.key]) : ""));
+                      }} />
                   </div>
                 );
               }

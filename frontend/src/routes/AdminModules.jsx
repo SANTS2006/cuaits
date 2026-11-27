@@ -1,3 +1,6 @@
+import { FileDrop } from "../components/FileDrop";
+import { FaEdit } from "../lib/icons";
+import { useConfirm } from "../components/ConfirmDialog";
 /** Executive modules and editors used alongside the main admin pages. */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, NavLink, useParams } from "react-router-dom";
@@ -232,6 +235,7 @@ export function FormBuilderPage({ formKey, heading, note }) {
 const STUDENT_TABS = [["/admin/verified-students", "Verified students"], ["/admin/verified-students/registered", "Registered students"]];
 
 export function AdminVerifiedStudents() {
+  const confirm = useConfirm();
   const toast = useToast();
   const { loading, data, load } = useData("/verified-students");
   const rows = data || [];
@@ -253,16 +257,14 @@ export function AdminVerifiedStudents() {
       setBusy("");
     }
   };
-  const upload = (event) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
+  const upload = (file) => {
+    if (file.size > 5 * 1048576) { toast.error("The file must be 5 MB or smaller."); return; }
     const body = new FormData();
     body.append("file", file);
     run("file", () => apiForm("/verified-students/upload", { body }));
   };
   const remove = async (row) => {
-    if (!window.confirm(`Remove ${row.email} from the verified list? An existing account is not deleted.`)) return;
+    if (!(await confirm({ title: "Remove verified email?", message: `${row.email} will be removed from the verified list. An existing account is not deleted.`, confirmLabel: "Remove" }))) return;
     await api(`/verified-students/${row._id}`, { method: "DELETE" }).catch((err) => toast.error(err.message));
     load();
   };
@@ -284,10 +286,8 @@ export function AdminVerifiedStudents() {
         <div className="col-lg-5">
           <Card><CardHeader><h3>Upload a file</h3></CardHeader>
             <p className="text-muted">PDF, Excel (.xlsx), Word (.docx), CSV or text, up to 5 MB. Every email found in the file is read.</p>
-            <label className="ui-btn ui-btn-outline ui-btn-md file-button">
-              <FaFileUpload /> <span>{busy === "file" ? "Reading file…" : "Choose file"}</span>
-              <input type="file" accept=".pdf,.docx,.xlsx,.csv,.txt" onChange={upload} disabled={Boolean(busy)} hidden />
-            </label>
+            <FileDrop file={null} onFile={(chosen) => chosen && upload(chosen)} accept=".pdf,.docx,.xlsx,.csv,.txt" maxMb={5} dataLabel="Email list file"
+              disabled={Boolean(busy)} busyText={busy === "file" ? "Reading file…" : ""} hint="PDF, Excel, Word, CSV or text, up to 5 MB" />
           </Card>
         </div>
       </div>
@@ -360,6 +360,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 const blank = () => ({ contributorName: "", contributorEmail: "", type: "dues", amount: "", method: "cash", date: today(), purpose: "", notes: "" });
 
 export function AdminContributions() {
+  const confirm = useConfirm();
   const toast = useToast();
   const { loading, data, payload, load } = useData("/contributions");
   const rows = useMemo(() => data || [], [data]);
@@ -385,7 +386,7 @@ export function AdminContributions() {
     return undefined;
   };
   const remove = async (row) => {
-    if (!window.confirm(`Permanently delete the ${money(row.amount)} record from ${row.contributorName}?`)) return;
+    if (!(await confirm({ title: "Delete contribution?", message: `The ${money(row.amount)} record from ${row.contributorName} will be permanently deleted.` }))) return;
     await api(`/contributions/${row._id}`, { method: "DELETE" }).catch((err) => toast.error(err.message));
     load();
   };
@@ -400,7 +401,7 @@ export function AdminContributions() {
         <DataTable
           columns={[
             ...columns.slice(0, 6).map(([header, get]) => ({ header, cell: (r) => (header === "Amount" ? money(get(r)) : get(r)) })),
-            { header: "", cell: (r) => <span className="row-actions"><Button size="sm" variant="outline" onClick={() => setForm({ ...r })}>Edit</Button><button type="button" className="icon-btn danger" onClick={() => remove(r)} aria-label="Delete"><FaTrash /></button></span> },
+            { header: "", cell: (r) => <span className="row-actions"><button type="button" className="icon-btn edit" onClick={() => setForm({ ...r })} aria-label="Edit" title="Edit"><FaEdit /></button><button type="button" className="icon-btn danger" onClick={() => remove(r)} aria-label="Delete"><FaTrash /></button></span> },
           ]}
           rows={rows}
           name="contributions"
@@ -435,6 +436,7 @@ export function AdminContributions() {
 const size = (bytes) => (bytes > 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
 
 export function AdminRecords() {
+  const confirm = useConfirm();
   const toast = useToast();
   const { loading, data, load } = useData("/records");
   const rows = data || [];
@@ -467,7 +469,7 @@ export function AdminRecords() {
     return undefined;
   };
   const remove = async (row) => {
-    if (!window.confirm(`Permanently delete "${row.title}" and its file? This cannot be undone.`)) return;
+    if (!(await confirm({ title: "Delete record?", message: `"${row.title}" and its file will be permanently deleted. This cannot be undone.` }))) return;
     await api(`/records/${row._id}`, { method: "DELETE" }).catch((err) => toast.error(err.message));
     load();
   };
@@ -482,8 +484,7 @@ export function AdminRecords() {
           <div className="col-md-6"><Input id="rec-cat" label="Category" required maxLength={80} value={form.category} onChange={set("category")} /></div>
           <div className="col-12"><Textarea id="rec-desc" label="Description (optional)" rows={2} maxLength={2000} value={form.description} onChange={set("description")} /></div>
           <div className="col-12">
-            <input key={inputKey} className="ui-input" type="file" required aria-label="File" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,.pdf,.docx,.xlsx,.pptx" onChange={(e) => setFile(e.target.files?.[0] || null)} />
-            <p className="ui-field-hint">Images, MP4 or WebM video, PDF, Word, Excel or PowerPoint, up to 50 MB.</p>
+            <FileDrop key={inputKey} label="File" errorMessage="Choose a file to upload." file={file} onFile={setFile} required maxMb={50} accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,.pdf,.docx,.xlsx,.pptx" hint="Images, MP4 or WebM video, PDF, Word, Excel or PowerPoint, up to 50 MB" />
           </div>
           <div className="col-12"><Button type="submit" icon={<FaFileUpload />} loading={saving}>{saving ? "Uploading…" : "Upload"}</Button></div>
         </form>

@@ -5,7 +5,10 @@ import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { FaArrowRight, FaBullhorn, FaEnvelope, FaExclamationTriangle, FaEye, FaEyeSlash, FaIdCard, FaLock, FaPhone, FaUsers, FaCheckCircle, FaKey } from "../lib/icons";
 import { post } from "../lib/api";
-import { setSession } from "../lib/session";
+import { getUser, setSession, updateSession } from "../lib/session";
+import { SelectMenu } from "../components/SelectMenu";
+import { useLogout } from "../components/ConsoleParts";
+import { LogoutOverlay } from "../components/Loaders";
 import { EMAIL_NOTE, PASSWORD_NOTE, isStrongPassword, isUniversityEmail, rulesFor, PASSWORD_PATTERN } from "../lib/validate";
 import { GoogleSignIn } from "../components/GoogleSignIn";
 import { LogoSpinner } from "../components/Loaders";
@@ -112,8 +115,72 @@ function useFinishSignIn() {
     const isAdmin = data.role === "admin";
     setSession(data.role, data.token, isAdmin ? data.admin : data.student, remember);
     toast.success(message, "Signed in successfully");
-    navigate(isAdmin ? "/admin" : safeNext(params.get("next")) || "/dashboard");
+    const next = safeNext(params.get("next"));
+    // A voting link always wins; otherwise executives go to the console and students to where they were heading.
+    const adminHome = next.startsWith("/vote/") || next.startsWith("/admin") ? next : "/admin";
+    navigate(isAdmin ? adminHome : next || "/dashboard", { replace: true });
   };
+}
+
+function ConfirmEmail({ email, firstNotice, remember = false, onBack }) {
+  const [code, setCode] = useState("");
+  const [notice, setNotice] = useState(firstNotice);
+  const { busy, error, run } = useAction();
+  const finish = useFinishSignIn();
+  const confirm = (event) => {
+    event.preventDefault();
+    run(async () => finish(await post("/auth/student/register/confirm", { email, code, remember }), remember, "Account created"));
+  };
+  return (
+    <AuthShell title="Confirm your email" subtitle={`Enter the 6-character code sent to ${email}`} error={error} notice={notice}>
+      <form onSubmit={confirm}>
+        <Field label="Confirmation code" icon={<FaKey />} required autoFocus autoComplete="one-time-code" maxLength={6} minLength={6} pattern="[A-Za-z0-9]{6}" className="login-code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Enter your 6-character code" />
+        <Submit busy={busy}>Confirm and create account</Submit>
+      </form>
+      <p className="login-switch">
+        No code?{" "}
+        <button type="button" className="login-link-button" disabled={busy} onClick={() => run(async () => setNotice((await post("/auth/student/register/resend", { email })).message))}>Send a new one</button>
+        {" · "}
+        <button type="button" className="login-link-button" onClick={onBack}>Go back</button>
+      </p>
+    </AuthShell>
+  );
+}
+
+/** Asked once, after the account exists: student ID, phone number and program. */
+export function CompleteProfile() {
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const programs = usePrograms();
+  const [student] = useState(() => getUser("student") || {});
+  const [form, setForm] = useState({ studentId: student.studentId || "", phone: student.phone || "", programme: student.programme || "" });
+  const { busy, error, run } = useAction();
+  const { signingOut, logout } = useLogout();
+  const set = (name) => (e) => setForm((current) => ({ ...current, [name]: e.target.value }));
+  const submit = (event) => {
+    event.preventDefault();
+    run(async () => {
+      const data = await post("/auth/student/complete-profile", form);
+      updateSession("student", { user: data.student });
+      toast.success("Profile complete");
+      navigate(safeNext(params.get("next")) || "/dashboard", { replace: true });
+    });
+  };
+  return (
+    <AuthShell title="Complete your profile" subtitle={`Welcome ${student.fullName || ""}. Add these details to continue.`} error={error}>
+      <form onSubmit={submit}>
+        <Field label="Student ID" icon={<FaIdCard />} required maxLength={100} readOnly={Boolean(student.studentId)} value={form.studentId} onChange={set("studentId")} placeholder="Enter your student ID" />
+        <Field label="Phone number" type="tel" icon={<FaPhone />} required autoComplete="tel" value={form.phone} onChange={set("phone")} placeholder="Enter your phone number" />
+        {programs.length > 0
+          ? <SelectMenu label="Program" required value={form.programme} options={programs} placeholder="Choose your program" onChange={(value) => setForm((c) => ({ ...c, programme: value }))} />
+          : <Field label="Program" icon={<FaGraduationCap />} required maxLength={150} value={form.programme} onChange={set("programme")} placeholder="Enter your program" />}
+        <Submit busy={busy}>Save and continue</Submit>
+      </form>
+      <p className="login-switch"><button type="button" className="login-link-button" onClick={logout}>Sign out</button></p>
+      {signingOut && <LogoutOverlay />}
+    </AuthShell>
+  );
 }
 
 export function Login() {
@@ -124,12 +191,20 @@ export function Login() {
   const [remember, setRemember] = useState(false);
   const { busy, error, setError, run } = useAction();
   const finish = useFinishSignIn();
+  const [pending, setPending] = useState(null);
+  const google = (credential) => run(async () => {
+    const data = await post("/auth/google", { credential, remember });
+    if (data.pending) setPending(data);
+    else finish(data, remember);
+  });
 
   const submit = (event) => {
     event.preventDefault();
     if (!isUniversityEmail(email)) return setError(EMAIL_NOTE);
     return run(async () => finish(await post("/auth/signin", { email, password, remember }), remember));
   };
+
+  if (pending) return <ConfirmEmail email={pending.email} firstNotice={pending.message} remember={remember} onBack={() => setPending(null)} />;
 
   return (
     <AuthShell title="Welcome Back" subtitle="Sign in to your CUAITS account" error={error}>
@@ -145,21 +220,18 @@ export function Login() {
         </div>
         <Submit busy={busy}>Sign in</Submit>
       </form>
-      <GoogleSignIn onCredential={(credential) => run(async () => finish(await post("/auth/google", { credential, remember }), remember))} disabled={busy} />
+      <GoogleSignIn onCredential={google} disabled={busy} />
       <p className="login-switch">New student? <Link to={withNext("/register", next)}>Create an account</Link></p>
     </AuthShell>
   );
 }
 
 export function Register() {
-  const programs = usePrograms();
   const [params] = useSearchParams();
   const next = safeNext(params.get("next"));
-  const [form, setForm] = useState({ fullName: "", studentId: "", email: "", phone: "", password: "", confirm: "" });
+  const [form, setForm] = useState({ fullName: "", email: "", password: "", confirm: "" });
   const [acceptTerms, setAcceptTerms] = useState(false);
-  const [pendingEmail, setPendingEmail] = useState("");
-  const [code, setCode] = useState("");
-  const [notice, setNotice] = useState("");
+  const [pending, setPending] = useState(null);
   const { busy, error, setError, run } = useAction();
   const finish = useFinishSignIn();
   const set = (name) => (e) => setForm((current) => ({ ...current, [name]: e.target.value }));
@@ -171,54 +243,21 @@ export function Register() {
     if (!isStrongPassword(details.password)) return setError(PASSWORD_NOTE);
     if (details.password !== confirm) return setError("The passwords do not match.");
     if (!acceptTerms) return setError("You must agree to the Terms of Use and Privacy Policy.");
-    return run(async () => {
-      const data = await post("/auth/student/register", { ...details, acceptTerms });
-      setPendingEmail(data.email);
-      setNotice(data.message);
-    });
+    return run(async () => setPending(await post("/auth/student/register", { ...details, acceptTerms })));
   };
+  const google = (credential) => run(async () => {
+    const data = await post("/auth/google", { credential });
+    if (data.pending) setPending(data);
+    else finish(data, false);
+  });
 
-  const confirmCode = (event) => {
-    event.preventDefault();
-    run(async () => finish(await post("/auth/student/register/confirm", { email: pendingEmail, code }), false, "Account created"));
-  };
-
-  if (pendingEmail) {
-    return (
-      <AuthShell title="Confirm your email" subtitle={`Enter the 6-character code sent to ${pendingEmail}`} error={error} notice={notice}>
-        <form onSubmit={confirmCode}>
-          <Field label="Confirmation code" icon={<FaKey />} required autoFocus autoComplete="one-time-code" maxLength={6} minLength={6} pattern="[A-Za-z0-9]{6}" className="login-code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Enter your 6-character code" />
-          <Submit busy={busy}>Confirm and create account</Submit>
-        </form>
-        <p className="login-switch">
-          No code?{" "}
-          <button type="button" className="login-link-button" disabled={busy} onClick={() => run(async () => setNotice((await post("/auth/student/register/resend", { email: pendingEmail })).message))}>Send a new one</button>
-          {" · "}
-          <button type="button" className="login-link-button" onClick={() => { setPendingEmail(""); setNotice(""); setCode(""); setError(""); }}>Change details</button>
-        </p>
-      </AuthShell>
-    );
-  }
+  if (pending) return <ConfirmEmail email={pending.email} firstNotice={pending.message} onBack={() => { setPending(null); setError(""); }} />;
 
   return (
     <AuthShell title="Create account" subtitle="Only verified students can register" error={error}>
       <form onSubmit={submit}>
         <Field label="Full name" icon={<FaUsers />} required maxLength={100} autoComplete="name" value={form.fullName} onChange={set("fullName")} placeholder="Enter your full name" />
-        <Field label="Student ID" icon={<FaIdCard />} required maxLength={100} value={form.studentId} onChange={set("studentId")} placeholder="Enter your student ID" />
-        {programs.length > 0 && (
-          <label className="login-field">
-            <span>Program</span>
-            <span className="login-input">
-              <FaGraduationCap />
-              <select required value={form.programme || ""} onChange={set("programme")}>
-                <option value="">Choose your program</option>
-                {programs.map((p) => <option key={p} value={p}>{p}</option>)}
-              </select>
-            </span>
-          </label>
-        )}
         <Field label="University email" type="email" icon={<FaEnvelope />} note={EMAIL_NOTE} required autoComplete="email" value={form.email} onChange={set("email")} placeholder="Enter your university email" />
-        <Field label="Phone number (optional)" type="tel" icon={<FaPhone />} autoComplete="tel" value={form.phone} onChange={set("phone")} placeholder="Enter your phone number" />
         <Field label="Password" type="password" icon={<FaLock />} note={PASSWORD_NOTE} required pattern={PASSWORD_PATTERN} id="register-password" autoComplete="new-password" value={form.password} onChange={set("password")} placeholder="Enter your password" />
         <Field label="Confirm password" type="password" icon={<FaLock />} required data-match="register-password" autoComplete="new-password" value={form.confirm} onChange={set("confirm")} placeholder="Enter your password again" />
         <label className="login-terms">
@@ -227,7 +266,7 @@ export function Register() {
         </label>
         <Submit busy={busy}>Create account</Submit>
       </form>
-      <GoogleSignIn onCredential={(credential) => run(async () => finish(await post("/auth/google", { credential }), false))} disabled={busy} />
+      <GoogleSignIn onCredential={google} disabled={busy} />
       <p className="login-fineprint">By continuing with Google, you agree to the <Link to="/terms" target="_blank">Terms of Use</Link> and <Link to="/privacy" target="_blank">Privacy Policy</Link>.</p>
       <p className="login-switch">Already registered? <Link to={withNext("/login", next)}>Sign in</Link></p>
     </AuthShell>

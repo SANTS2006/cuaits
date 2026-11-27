@@ -1,3 +1,4 @@
+import { useConfirm } from "../components/ConfirmDialog";
 /** Executives keep the list of study programs that students choose from. */
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../lib/api";
@@ -8,6 +9,7 @@ import { Badge, Button, DataTable, EmptyState, Input, Modal, PageHeader, Select,
 const blank = { name: "", code: "", department: "", active: true };
 
 export default function AdminPrograms() {
+  const confirm = useConfirm();
   const toast = useToast();
   const [items, setItems] = useState(null);
   const [form, setForm] = useState(null);
@@ -32,7 +34,7 @@ export default function AdminPrograms() {
     }
   };
   const remove = async (row) => {
-    if (!window.confirm(`Delete "${row.name}"? Students who already chose it keep it on their records.`)) return;
+    if (!(await confirm({ title: "Delete program?", message: `"${row.name}" will be deleted. Students who already chose it keep it on their records.` }))) return;
     try { await api(`/programs/${row._id}`, { method: "DELETE" }); load(); }
     catch (err) { toast.error(err.message); }
   };

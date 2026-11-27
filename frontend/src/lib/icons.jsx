@@ -4,8 +4,8 @@ import {
   ChevronRight, CircleAlert, CircleCheck, CircleX, ClipboardList, Clock, Copy, Download, Ellipsis, Eye, EyeOff,
   FileUp, FolderOpen, Globe, GraduationCap, HandCoins, Heart, HeartHandshake, History, House, IdCard, Inbox, Info,
   Key, Landmark, LayoutGrid, Lightbulb, LoaderCircle, Lock, LogIn, LogOut, Mail, MapPin, Megaphone, Menu,
-  MessageCircle, Minus, Moon, Package, Pencil, Phone, Plus, Printer, RefreshCw, Reply, Save, Search, Send,
-  Settings, Shield, ShoppingBag, Sun, Target, Trash2, TriangleAlert, User, UserCog, UserPlus, UserRound, Users,
+  MessageCircle, Minus, Moon, Package, Phone, Plus, Printer, RefreshCw, Reply, Save, Search, Send,
+  Settings, Shield, ShoppingBag, SquarePen, Sun, Target, Trash2, TriangleAlert, User, UserCog, UserPlus, UserRound, Users,
   Vote, X,
 } from "lucide-react";
 
@@ -35,7 +35,7 @@ export const FaClock = icon(Clock);
 export const FaCog = icon(Settings);
 export const FaCopy = icon(Copy);
 export const FaDownload = icon(Download);
-export const FaEdit = icon(Pencil);
+export const FaEdit = icon(SquarePen);
 export const FaEllipsisH = icon(Ellipsis);
 export const FaEnvelope = icon(Mail);
 export const FaExclamationCircle = icon(CircleAlert);

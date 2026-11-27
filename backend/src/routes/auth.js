@@ -1,3 +1,4 @@
+import { needsProfile, realStudentId } from '../lib/members.js';
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import bcrypt from 'bcryptjs';
@@ -8,7 +9,7 @@ import { receiveFile, removeFile, saveFile } from '../services/storage.js';
 import { PROGRAM_MESSAGE, activePrograms } from '../services/definitions.js';
 import { googleReady, verifyGoogleCredential } from '../googleAuth.js';
 import { appUrl, sendEmail } from '../lib/mailer.js';
-import { EMAIL_RULE_MESSAGE, handle, isUniversityEmail, optionalPhone, strongPassword, text, universityEmail, validate } from '../lib/validation.js';
+import { EMAIL_RULE_MESSAGE, handle, isUniversityEmail, optionalPhone, phoneNumber, strongPassword, text, universityEmail, validate } from '../lib/validation.js';
 import { auth, readSession, signSession, studentAuth } from '../lib/session.js';
 
 const NOT_VERIFIED = 'This email is not on the verified students list. Please contact the CUAITS president.';
@@ -60,8 +61,7 @@ export default function authRoutes({ studentView, notify }) {
 
   /* Registration: the account is only created after the emailed code is confirmed. */
   const registration = z.object({
-    fullName: text(100), studentId: text(100), email: universityEmail, password: strongPassword,
-    phone: optionalPhone, departmentLevel: z.string().trim().max(100).optional(), programme: z.string().trim().max(150).optional(),
+    fullName: text(100), email: universityEmail, password: strongPassword,
     acceptTerms: z.literal(true, { error: 'You must agree to the Terms of Use and Privacy Policy.' }),
   });
   const issueCode = async (email, fullName) => {
@@ -75,24 +75,21 @@ export default function authRoutes({ studentView, notify }) {
     });
     return { codeHash: sha256(code), expiresAt: expiry(CODE_MINUTES), attempts: 0, sentAt: new Date().toISOString() };
   };
-  const isTaken = async (email, studentId) => Boolean(await store.find('students', (s) => s.email === email || String(s.studentId).toLowerCase() === studentId.toLowerCase()))
-    || Boolean(await byEmail('admins', email));
+  const isTaken = async (email) => Boolean(await byEmail('students', email)) || Boolean(await byEmail('admins', email));
+  /** Holds a sign-up until its emailed code is confirmed. */
+  const holdSignUp = async (email, profile) => {
+    const pendingCode = await issueCode(email, profile.fullName);
+    for (const old of (await store.all('emailCodes')).filter((item) => item.email === email)) await store.remove('emailCodes', old._id);
+    await store.insert('emailCodes', { email, profile, termsAcceptedAt: new Date().toISOString(), ...pendingCode });
+  };
+  const PENDING_MESSAGE = 'We sent a 6-character code to your university email.';
 
   router.post('/student/register', limiter(10, 'Too many registration attempts. Try again later.'), validate(registration), handle(async (req, res) => {
     const { password, acceptTerms: _accepted, ...profile } = req.body;
     if (!(await isVerifiedStudent(profile.email))) return res.status(403).json({ message: NOT_VERIFIED });
-    const programs = await activePrograms();
-    if (programs.length && !programs.includes(profile.programme)) return res.status(400).json({ message: PROGRAM_MESSAGE });
-    if (await isTaken(profile.email, profile.studentId)) return res.status(409).json({ message: 'An account already exists with this email or student ID.' });
-    const pendingCode = await issueCode(profile.email, profile.fullName);
-    for (const old of (await store.all('emailCodes')).filter((item) => item.email === profile.email)) await store.remove('emailCodes', old._id);
-    await store.insert('emailCodes', {
-      email: profile.email,
-      profile: { ...profile, password: await bcrypt.hash(password, 12) },
-      termsAcceptedAt: new Date().toISOString(),
-      ...pendingCode,
-    });
-    res.status(202).json({ pending: true, email: profile.email, message: 'We sent a 6-character code to your university email.' });
+    if (await isTaken(profile.email)) return res.status(409).json({ message: 'An account already exists with this email.' });
+    await holdSignUp(profile.email, { ...profile, password: await bcrypt.hash(password, 12) });
+    res.status(202).json({ pending: true, email: profile.email, message: PENDING_MESSAGE });
   }));
 
   router.post('/student/register/resend', limiter(5, 'Too many code requests. Try again later.'), validate(z.object({ email: universityEmail })), handle(async (req, res) => {
@@ -116,9 +113,9 @@ export default function authRoutes({ studentView, notify }) {
     if (!counted || counted.attempts > MAX_CODE_ATTEMPTS) return res.status(429).json({ message: 'Too many wrong codes. Request a new code.' });
     if (!sameHash(sha256(req.body.code), pending.codeHash)) return res.status(400).json({ message: 'That code is not correct.' });
     if (!(await isVerifiedStudent(pending.email))) return res.status(403).json({ message: NOT_VERIFIED });
-    if (await isTaken(pending.email, pending.profile.studentId)) return res.status(409).json({ message: 'An account already exists with this email or student ID.' });
+    if (await isTaken(pending.email)) return res.status(409).json({ message: 'An account already exists with this email.' });
     const student = await store.insert('students', {
-      ...pending.profile, membershipStatus: 'none', emailVerifiedAt: new Date().toISOString(), termsAcceptedAt: pending.termsAcceptedAt,
+      studentId: '', phone: '', programme: '', departmentLevel: '', ...pending.profile, membershipStatus: 'none', emailVerifiedAt: new Date().toISOString(), termsAcceptedAt: pending.termsAcceptedAt,
     });
     await store.remove('emailCodes', pending._id);
     await notify?.({ audience: 'admins', type: 'account', title: 'New student account', body: `${student.fullName} registered.`, href: '/admin/verified-students/registered' });
@@ -136,15 +133,18 @@ export default function authRoutes({ studentView, notify }) {
     let student = await byEmail('students', profile.email);
     if (!student) {
       if (!(await isVerifiedStudent(profile.email))) return res.status(403).json({ message: NOT_VERIFIED });
-      const now = new Date().toISOString();
-      student = await store.insert('students', {
-        fullName: profile.name, studentId: `G-${profile.googleId.slice(-10)}`, email: profile.email,
-        password: await bcrypt.hash(randomUUID(), 12), phone: '', departmentLevel: '', membershipStatus: 'none',
-        googleId: profile.googleId, authProvider: 'google', avatar: profile.picture,
-        emailVerifiedAt: now, termsAcceptedAt: now,
-      });
-      await notify?.({ audience: 'admins', type: 'account', title: 'New student account', body: `${student.fullName} joined with Google.`, href: '/admin/verified-students/registered' });
-    } else if (!student.googleId) {
+      // A new Google account is also created only after its emailed code is confirmed.
+      const pending = await byEmail('emailCodes', profile.email);
+      const justSent = pending?.profile?.googleId === profile.googleId && Date.now() - new Date(pending.sentAt).getTime() < 60000;
+      if (!justSent) {
+        await holdSignUp(profile.email, {
+          fullName: profile.name, email: profile.email, password: await bcrypt.hash(randomUUID(), 12),
+          googleId: profile.googleId, authProvider: 'google', avatar: profile.picture,
+        });
+      }
+      return res.status(202).json({ pending: true, email: profile.email, message: PENDING_MESSAGE });
+    }
+    if (!student.googleId) {
       student = await store.update('students', student._id, { googleId: profile.googleId, avatar: student.avatar || profile.picture });
     }
     res.json({ role: 'student', token: signSession(student, 'student', req.body.remember), student: studentView(student) });
@@ -218,11 +218,26 @@ export default function authRoutes({ studentView, notify }) {
   }));
   // Sessions are stateless; this records the sign-out in the audit log.
   router.post('/signout', (req, res) => res.status(204).end());
+  router.post('/student/complete-profile', studentAuth, validate(z.object({
+    studentId: text(100), phone: phoneNumber, programme: text(150),
+  })), handle(async (req, res) => {
+    if (!needsProfile(req.student)) return res.status(409).json({ message: 'Your profile is already complete.' });
+    const programs = await activePrograms();
+    if (programs.length && !programs.includes(req.body.programme)) return res.status(400).json({ message: PROGRAM_MESSAGE });
+    // A student ID that is already set cannot be changed here.
+    const studentId = realStudentId(req.student) || req.body.studentId;
+    if (/^G-\d+$/.test(studentId)) return res.status(400).json({ message: 'Enter your university student ID.' });
+    const taken = await store.find('students', (s) => s._id !== req.student._id && String(s.studentId || '').toLowerCase() === studentId.toLowerCase());
+    if (taken) return res.status(409).json({ message: 'Another account already uses this student ID.' });
+    const updated = await store.update('students', req.student._id, { studentId, phone: req.body.phone, programme: req.body.programme });
+    res.json({ student: studentView(updated) });
+  }));
   router.patch('/student/me', studentAuth, validate(z.object({
     fullName: text(100).optional(), phone: optionalPhone, departmentLevel: z.string().trim().max(100).optional(),
     programme: z.string().trim().max(150).optional(),
   })), handle(async (req, res) => {
     // The ID card keeps the name shown after registration, so keep both in step.
+    if (req.body.phone === '') return res.status(400).json({ message: 'Your phone number is required.' });
     const patch = { ...req.body };
     const current = studentView(req.student).programme;
     if (!patch.programme || patch.programme === current) delete patch.programme;

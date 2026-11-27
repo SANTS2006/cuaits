@@ -32,7 +32,7 @@ function labelOf(field) {
 const lower = (label) => (/^[A-Z][a-z]/.test(label) ? label[0].toLowerCase() + label.slice(1) : label);
 const ask = (label) => `${placeholderFor(label.length > 60 ? "answer" : label)}.`;
 
-const ignored = (field) => field.disabled || field.readOnly || SKIPPED.includes(field.type) || field.tabIndex === -1
+const ignored = (field) => field.disabled || field.readOnly || SKIPPED.includes(field.type) || (field.tabIndex === -1 && !field.dataset.validate)
   || field.classList.contains("d-none") || (field.type === "file" && field.hidden);
 
 /** Returns the message for an invalid field, or "" when it is fine. */

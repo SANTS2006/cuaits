@@ -1,0 +1,87 @@
+/**
+ * A searchable dropdown. A hidden native <select> mirrors the value so the shared form validator
+ * (required rules and messages) works the same as for any other field.
+ */
+import { useEffect, useId, useRef, useState } from "react";
+import { Check, ChevronDown, Search } from "lucide-react";
+
+export function SelectMenu({ label, value = "", options, onChange, placeholder = "Choose an option", required, disabled, className = "" }) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [active, setActive] = useState(0);
+  const boxRef = useRef(null);
+  const buttonRef = useRef(null);
+  const nativeRef = useRef(null);
+  const listRef = useRef(null);
+  const searchable = options.length > 6;
+  const shown = options.filter((o) => o.toLowerCase().includes(query.trim().toLowerCase()));
+  const selected = options.includes(value) ? value : "";
+
+  // Lets the validator clear its message once a choice is made.
+  useEffect(() => { nativeRef.current?.dispatchEvent(new Event("change", { bubbles: true })); }, [selected]);
+  useEffect(() => {
+    if (!open) return undefined;
+    const outside = (e) => { if (!boxRef.current?.contains(e.target)) setOpen(false); };
+    document.addEventListener("pointerdown", outside);
+    (boxRef.current.querySelector("input[type=search]") || listRef.current)?.focus();
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [open]);
+  useEffect(() => { listRef.current?.children[active]?.scrollIntoView({ block: "nearest" }); }, [active, open]);
+
+  const show = () => {
+    if (disabled) return;
+    setQuery("");
+    setActive(Math.max(0, options.indexOf(value)));
+    setOpen(true);
+  };
+  const close = () => { setOpen(false); buttonRef.current?.focus(); };
+  const choose = (option) => { onChange(option); close(); };
+  const keys = (event) => {
+    if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(); }
+    else if (event.key === "ArrowDown") { event.preventDefault(); setActive((i) => Math.min(shown.length - 1, i + 1)); }
+    else if (event.key === "ArrowUp") { event.preventDefault(); setActive((i) => Math.max(0, i - 1)); }
+    else if (event.key === "Enter") { event.preventDefault(); if (shown[active]) choose(shown[active]); }
+    else if (event.key === "Tab") setOpen(false);
+  };
+
+  return (
+    <div className={`ui-field select-menu ${className}`} ref={boxRef}>
+      {label && <span className="ui-field-label" id={`${id}-label`}>{label}</span>}
+      <div className="select-menu-anchor">
+        <button ref={buttonRef} type="button" className={`select-menu-trigger ${open ? "is-open" : ""}`} disabled={disabled}
+          aria-haspopup="listbox" aria-expanded={open} aria-labelledby={label ? `${id}-label ${id}-value` : undefined}
+          onClick={() => (open ? setOpen(false) : show())}
+          onKeyDown={(e) => { if (!open && ["ArrowDown", "ArrowUp"].includes(e.key)) { e.preventDefault(); show(); } }}>
+          <span id={`${id}-value`} className={selected ? "" : "is-placeholder"}>{selected || placeholder}</span>
+          <ChevronDown size={18} aria-hidden="true" />
+        </button>
+        {open && (
+          <div className="select-menu-popup" onKeyDown={keys}>
+            {searchable && (
+              <label className="select-menu-search">
+                <Search size={15} aria-hidden="true" />
+                <input type="search" value={query} onChange={(e) => { setQuery(e.target.value); setActive(0); }} placeholder="Type to search" aria-label="Search options" />
+              </label>
+            )}
+            <ul ref={listRef} role="listbox" tabIndex={-1} aria-activedescendant={`${id}-option-${active}`}>
+              {shown.map((option, index) => (
+                <li key={option} id={`${id}-option-${index}`} role="option" aria-selected={option === value}
+                  className={index === active ? "is-active" : ""} onPointerEnter={() => setActive(index)}
+                  onClick={(e) => { e.preventDefault(); choose(option); }}>
+                  <span>{option}</span>{option === value && <Check size={16} aria-hidden="true" />}
+                </li>
+              ))}
+              {!shown.length && <li className="is-empty">Nothing matches your search.</li>}
+            </ul>
+          </div>
+        )}
+      </div>
+      <select ref={nativeRef} className="select-menu-native" data-validate="true" data-label={label} data-error={label ? `Choose your ${label.toLowerCase()}.` : undefined} tabIndex={-1} aria-hidden="true"
+        required={required} disabled={disabled} value={selected} onChange={(e) => onChange(e.target.value)} onFocus={() => buttonRef.current?.focus()}>
+        <option value="">{placeholder}</option>
+        {options.map((o) => <option key={o} value={o}>{o}</option>)}
+      </select>
+    </div>
+  );
+}

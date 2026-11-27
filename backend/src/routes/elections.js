@@ -1,5 +1,5 @@
 /**
- * Department elections. Executives manage them; signed-in students vote once per email.
+ * Department elections. Executives manage them; signed-in students and executives vote once per email.
  * A ballot's choices are never returned next to the voter's identity by any route.
  */
 import { Router } from 'express';
@@ -7,7 +7,7 @@ import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
 import { store } from '../store.js';
-import { auth, studentAuth } from '../lib/session.js';
+import { auth, voterAuth } from '../lib/session.js';
 import { handle, text, validate } from '../lib/validation.js';
 import { appUrl } from '../lib/mailer.js';
 import { receiveFile, removeFile, saveFile } from '../services/storage.js';
@@ -137,20 +137,20 @@ export default function electionRoutes() {
     return reply(res, updated);
   }));
 
-  /* ---------- Students ---------- */
-  router.get('/student/elections', studentAuth, handle(async (req, res) => {
+  /* ---------- Voters: students and executives ---------- */
+  router.get('/student/elections', voterAuth, handle(async (req, res) => {
     const votes = await store.all('votes');
     const data = (await store.all('elections')).filter(published).reverse()
-      .map((e) => voterView(e, votes.filter((v) => v.electionId === e._id), req.student));
+      .map((e) => voterView(e, votes.filter((v) => v.electionId === e._id), req.voter));
     res.json({ data });
   }));
-  router.get('/student/elections/:id', studentAuth, withElection, handle(async (req, res) => (published(req.election)
-    ? res.json({ data: voterView(req.election, await votesFor(req.election._id), req.student) })
+  router.get('/student/elections/:id', voterAuth, withElection, handle(async (req, res) => (published(req.election)
+    ? res.json({ data: voterView(req.election, await votesFor(req.election._id), req.voter) })
     : notFound(res))));
 
   // Limited per account, not per address: many students may share the campus network.
-  const voteLimit = rateLimit({ windowMs: 15 * 60 * 1000, max: 20, keyGenerator: (req) => req.student._id, standardHeaders: true, legacyHeaders: false, message: { message: 'Too many attempts. Try again shortly.' } });
-  router.post('/student/elections/:id/vote', studentAuth, voteLimit, withElection, validate(z.object({
+  const voteLimit = rateLimit({ windowMs: 15 * 60 * 1000, max: 20, keyGenerator: (req) => req.voter._id, standardHeaders: true, legacyHeaders: false, message: { message: 'Too many attempts. Try again shortly.' } });
+  router.post('/student/elections/:id/vote', voterAuth, voteLimit, withElection, validate(z.object({
     choices: z.array(z.string().max(80)).min(1, 'Choose a candidate.').max(60),
   })), handle(async (req, res) => {
     // Read again right before saving, so a just-closed election cannot accept the vote.
@@ -165,14 +165,14 @@ export default function electionRoutes() {
     try {
       // The database's unique index on voterKey is what guarantees one vote per email.
       await store.insert('votes', {
-        voterKey: voterKey(election._id, req.student.email), electionId: election._id,
+        voterKey: voterKey(election._id, req.voter.email), electionId: election._id,
         choices: Object.fromEntries(picked.map((c) => [c.position || 'Candidate', c.id])),
       });
     } catch (error) {
       if (error.status === 409) return refuse(res, 'You have already voted in this election.', 409);
       throw error;
     }
-    return res.status(201).json({ data: voterView(election, await votesFor(election._id), req.student) });
+    return res.status(201).json({ data: voterView(election, await votesFor(election._id), req.voter) });
   }));
 
   return router;

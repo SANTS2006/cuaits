@@ -1,9 +1,10 @@
+import { useConfirm } from "../components/ConfirmDialog";
 /** Student voting: the list of elections and the ballot reached by link or QR code. */
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { FaArrowLeft, FaCheckCircle, FaVoteYea } from "../lib/icons";
-import { mediaUrl, studentApi } from "../lib/api";
-import { getUser } from "../lib/session";
+import { api, mediaUrl, studentApi } from "../lib/api";
+import { getRole, getUser } from "../lib/session";
 import { ElectionResults, byPosition, closingText } from "../components/ElectionParts";
 import { PageLoader } from "../components/Loaders";
 import { Badge, Button, Card, CardHeader, EmptyState, PageHeader, useToast } from "../components/UI";
@@ -37,15 +38,17 @@ export function StudentElections() {
 }
 
 export function VotePage() {
+  const confirm = useConfirm();
   const { id } = useParams();
   const toast = useToast();
   const [election, setElection] = useState(null);
   const [missing, setMissing] = useState("");
   const [choices, setChoices] = useState({});
   const [busy, setBusy] = useState(false);
-  const student = getUser("student");
+  const voter = getUser();
+  const isAdmin = getRole() === "admin";
 
-  const load = useCallback(() => studentApi(`/student/elections/${id}`).then((x) => setElection(x.data)), [id]);
+  const load = useCallback(() => api(`/student/elections/${id}`).then((x) => setElection(x.data)), [id]);
   useEffect(() => {
     load().catch((err) => setMissing(err.status === 404 ? "This election is not available yet." : err.message));
     // Keeps the page in step when voting is closed or results change.
@@ -62,10 +65,10 @@ export function VotePage() {
 
   const submit = async (event) => {
     event.preventDefault();
-    if (!window.confirm("Submit your vote? You can vote only once and cannot change it.")) return;
+    if (!(await confirm({ title: "Submit your vote?", message: "You can vote only once and cannot change it.", confirmLabel: "Submit vote", danger: false }))) return;
     setBusy(true);
     try {
-      const x = await studentApi(`/student/elections/${id}/vote`, { method: "POST", body: JSON.stringify({ choices: Object.values(choices) }) });
+      const x = await api(`/student/elections/${id}/vote`, { method: "POST", body: JSON.stringify({ choices: Object.values(choices) }) });
       setElection(x.data);
       toast.success("Your vote has been recorded");
     } catch (err) {
@@ -80,12 +83,12 @@ export function VotePage() {
   return (
     <main className="vote-page">
       <div className="container">
-        <Link to="/dashboard/elections" className="detail-back"><FaArrowLeft aria-hidden="true" /> All elections</Link>
+        <Link to={isAdmin ? "/admin/elections" : "/dashboard/elections"} className="detail-back"><FaArrowLeft aria-hidden="true" /> All elections</Link>
         {missing ? <EmptyState icon={<FaVoteYea />} title={missing} /> : !election ? <PageLoader label="Loading ballot…" /> : (
           <>
             <PageHeader eyebrow={election.department} title={election.title} description={closingText(election)} />
             {election.description && <p>{election.description}</p>}
-            <p className="text-muted">Signed in as <strong>{student?.fullName}</strong> ({student?.email}).</p>
+            <p className="text-muted">Signed in as <strong>{voter?.fullName || voter?.name}</strong> ({voter?.email}).</p>
             {election.hasVoted && <p className="vote-notice" role="status"><FaCheckCircle aria-hidden="true" /> You have voted in this election. Thank you.</p>}
             {!election.open && !election.hasVoted && <p className="vote-notice" role="status">Voting is closed. No more votes can be cast.</p>}
             {canVote && (

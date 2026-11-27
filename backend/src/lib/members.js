@@ -5,6 +5,12 @@ export const academicYearFor = (date = new Date()) => {
   const year = date.getFullYear();
   return date.getMonth() >= 8 ? `${year}/${year + 1}` : `${year - 1}/${year}`;
 };
+/** Google sign-ups once received a made-up ID; it does not count as a student ID. */
+export const realStudentId = (student) => (/^G-\d+$/.test(student.studentId || '') ? '' : student.studentId || '');
+/** New accounts must add their student ID, phone number and program before doing anything else. */
+export const needsProfile = (student) => !(student.registrationCompletedAt || student.memberNumber)
+  && !(realStudentId(student) && student.phone && (student.programme || student.idCard?.programme));
+
 export const registrationCard = (student) => {
   const fullName = String(student.fullName || [student.surname, student.firstName, student.otherNames].filter(Boolean).join(' ')).replace(/\s+/g, ' ').trim();
   return {
@@ -27,7 +33,8 @@ export const studentView = (student) => {
   surname: student.surname || '',
   firstName: student.firstName || '',
   otherNames: student.otherNames || '',
-  studentId: idCard.studentId || student.studentId,
+  studentId: realStudentId({ studentId: idCard.studentId || student.studentId }),
+  needsProfile: needsProfile(student),
   email: student.email,
   phone: student.phone || '',
   sex: idCard.sex || student.sex || '',

@@ -11,13 +11,16 @@ import App from "./App.jsx";
 import { BrowserRouter } from "react-router-dom";
 import { ToastProvider } from "./components/UI.jsx";
 import { ThemeProvider } from "./lib/theme.jsx";
+import { ConfirmProvider } from "./components/ConfirmDialog.jsx";
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>
     <BrowserRouter>
       <ThemeProvider>
         <ToastProvider>
-          <App />
+          <ConfirmProvider>
+            <App />
+          </ConfirmProvider>
         </ToastProvider>
       </ThemeProvider>
     </BrowserRouter>

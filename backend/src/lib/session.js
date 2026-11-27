@@ -1,5 +1,11 @@
 import jwt from 'jsonwebtoken';
 import { store } from '../store.js';
+import { needsProfile } from './members.js';
+
+/** A student who has not finished their profile may read, but not submit anything outside /auth. */
+const profileBlocked = (req, type, account) => type === 'student' && req.method !== 'GET'
+  && !req.originalUrl.startsWith('/api/v1/auth/') && needsProfile(account);
+const PROFILE_MESSAGE = 'Complete your profile first.';
 
 /** "Remember me" keeps a session for 30 days; otherwise it lasts 8 hours. */
 export const signSession = (account, type, remember = false) => jwt.sign(
@@ -24,6 +30,7 @@ const requireType = (type, key, message) => async (req, res, next) => {
   try {
     const session = await readSession(req);
     if (session?.type !== type) return res.status(401).json({ message });
+    if (profileBlocked(req, session.type, session.account)) return res.status(403).json({ message: PROFILE_MESSAGE });
     req[key] = session.account;
     next();
   } catch (error) { next(error); }
@@ -31,6 +38,17 @@ const requireType = (type, key, message) => async (req, res, next) => {
 
 export const auth = requireType('admin', 'admin', 'Authentication required.');
 export const studentAuth = requireType('student', 'student', 'Student authentication required.');
+/** Voting is open to students and executives. */
+export const voterAuth = async (req, res, next) => {
+  try {
+    const session = await readSession(req);
+    if (!session) return res.status(401).json({ message: 'Sign in to vote.' });
+    if (profileBlocked(req, session.type, session.account)) return res.status(403).json({ message: PROFILE_MESSAGE });
+    req.voter = session.account;
+    return next();
+  } catch (error) { return next(error); }
+};
+
 export const peekAdmin = async (req) => {
   const session = await readSession(req);
   return session?.type === 'admin' ? session.account : null;

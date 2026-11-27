@@ -1,3 +1,4 @@
+import { SelectMenu } from "../components/SelectMenu";
 import { usePrograms } from "../lib/programs";
 import { ExportBar, FilterBar, useTableTools } from "../components/TableTools";
 import { useSeo } from "../lib/seo";
@@ -44,9 +45,27 @@ function useStudent() {
 
 export function RequireStudent() {
   const loc = useLocation();
-  if (getToken("student")) return <Outlet />;
-  const next = encodeURIComponent(loc.pathname + loc.search);
-  return <Navigate to={`/login?next=${next}`} replace />;
+  const token = getToken("student");
+  const [student, setStudent] = useState(readStudent);
+  useEffect(() => {
+    const refresh = () => setStudent(readStudent());
+    window.addEventListener(SESSION_EVENT, refresh);
+    return () => window.removeEventListener(SESSION_EVENT, refresh);
+  }, []);
+  // Sessions saved earlier may not know yet whether the profile is complete.
+  useEffect(() => {
+    if (token) studentApi("/auth/student/me").then((x) => updateSession("student", { user: x.student })).catch(() => {});
+  }, [token]);
+  const here = encodeURIComponent(loc.pathname + loc.search);
+  if (!token) return <Navigate to={`/login?next=${here}`} replace />;
+  const completing = loc.pathname === "/complete-profile";
+  if (student?.needsProfile && !completing) return <Navigate to={`/complete-profile?next=${here}`} replace />;
+  return <Outlet />;
+}
+
+/** The ballot is for any signed-in account: students and executives. */
+export function RequireVoter() {
+  return getToken("admin") ? <Outlet /> : <RequireStudent />;
 }
 
 function Sparkline({ data = [], color = "var(--primary-500)" }) {
@@ -739,14 +758,11 @@ export function StudentSettings() {
               <Input label="Full name" required value={form.fullName || ""} onChange={(e) => setForm({ ...form, fullName: e.target.value })} />
               <Input label="Student ID" disabled value={form.studentId || ""} />
               <Input label="Email" disabled value={form.email || ""} />
-              <Input label="Phone" value={form.phone || ""} onChange={(e) => setForm({ ...form, phone: e.target.value })} type="tel" />
+              <Input label="Phone" required value={form.phone || ""} onChange={(e) => setForm({ ...form, phone: e.target.value })} type="tel" />
               {student?.registrationCompletedAt || student?.memberNumber || !programs.length ? (
                 <Input label="Program" disabled value={form.programme || ""} placeholder="Not set" />
               ) : (
-                <Select id="me-program" label="Program" value={form.programme || ""} onChange={(e) => setForm({ ...form, programme: e.target.value })}>
-                  <option value="">Choose your program</option>
-                  {programs.map((p) => <option key={p} value={p}>{p}</option>)}
-                </Select>
+                <SelectMenu label="Program" required value={form.programme || ""} options={programs} placeholder="Choose your program" onChange={(value) => setForm((f) => ({ ...f, programme: value }))} />
               )}
               <Input label="Department / level" value={form.departmentLevel || ""} onChange={(e) => setForm({ ...form, departmentLevel: e.target.value })} />
               <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 8 }}>

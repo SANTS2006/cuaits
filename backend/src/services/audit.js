@@ -25,6 +25,7 @@ const RULES = [
   ['POST', /^\/audit\/visit$/, 'visit', 'Visited a page'],
   ['POST', /^\/auth\/(signin|login|student\/login)$/, 'authentication', 'Signed in'],
   ['POST', /^\/auth\/google$/, 'authentication', 'Signed in with Google'],
+  ['POST', /^\/auth\/student\/complete-profile$/, 'profile', 'Completed their profile'],
   ['POST', /^\/auth\/signout$/, 'authentication', 'Signed out'],
   ['POST', /^\/auth\/student\/register$/, 'authentication', 'Started account registration'],
   ['POST', /^\/auth\/student\/register\/resend$/, 'authentication', 'Requested a new registration code'],

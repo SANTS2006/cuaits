@@ -1,3 +1,4 @@
+import { useConfirm } from "../components/ConfirmDialog";
 /** Executives create department elections, manage candidates, share the link and see the count. */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -5,6 +6,7 @@ import { FaArrowLeft, FaCopy, FaDownload, FaEdit, FaLock, FaPlus, FaSave, FaTras
 import { QRCodeCanvas } from "qrcode.react";
 import { api, apiForm, mediaUrl } from "../lib/api";
 import { ExportBar } from "../components/TableTools";
+import { FileDrop } from "../components/FileDrop";
 import { ElectionResults, closingText } from "../components/ElectionParts";
 import { PageLoader } from "../components/Loaders";
 import { Badge, Button, Card, CardHeader, EmptyState, Input, Modal, PageHeader, Textarea, useToast } from "../components/UI";
@@ -148,16 +150,15 @@ function CandidateForm({ electionId, candidate, onDone }) {
       <Input id="ca-name" label="Candidate name" required maxLength={100} value={form.name} onChange={set("name")} />
       <Input id="ca-position" label="Position (optional)" maxLength={80} value={form.position} onChange={set("position")} placeholder="For example: President" hint="Voters choose one candidate for each position. Leave empty for a single race." />
       <Textarea id="ca-description" label="Short description" required rows={4} maxLength={600} value={form.description} onChange={set("description")} />
-      <div className="ui-field">
-        <label className="ui-field-label" htmlFor="ca-photo">Picture{candidate.id ? " (leave empty to keep the current one)" : ""}</label>
-        <input id="ca-photo" className="ui-input" type="file" accept="image/jpeg,image/png,image/webp" data-max-mb="5" required={!candidate.id} onChange={(e) => setPhoto(e.target.files?.[0] || null)} />
-      </div>
+      <FileDrop label={candidate.id ? "Picture (leave empty to keep the current one)" : "Picture"} dataLabel="Picture" file={photo} onFile={setPhoto}
+        preview={candidate.photo ? mediaUrl(candidate.photo) : ""} accept="image/jpeg,image/png,image/webp" maxMb={5} hint="JPG, PNG or WebP, up to 5 MB" required={!candidate.id} />
       <div><Button type="submit" loading={saving}>{candidate.id ? "Save candidate" : "Add candidate"}</Button></div>
     </form>
   );
 }
 
 export function AdminElectionDetail() {
+  const confirm = useConfirm();
   const { id } = useParams();
   const toast = useToast();
   const navigate = useNavigate();
@@ -185,17 +186,17 @@ export function AdminElectionDetail() {
     finally { setBusy(false); }
   };
   const setStatus = (status) => run(async () => {
-    if (status === "closed" && !window.confirm("Close voting now? No one will be able to vote.")) return;
+    if (status === "closed" && !(await confirm({ title: "Close voting?", message: "No one will be able to vote while it is closed.", confirmLabel: "Close voting", danger: false }))) return;
     setElection((await send(`/elections/${id}/status`, "POST", { status })).data);
     toast.success(status === "open" ? "Voting is open" : "Voting is closed");
   });
   const removeElection = () => run(async () => {
-    if (!window.confirm("Delete this election with all its votes? This cannot be undone.")) return;
+    if (!(await confirm({ title: "Delete election?", message: "This permanently deletes the election and all its votes. This cannot be undone." }))) return;
     await api(`/elections/${id}`, { method: "DELETE" });
     navigate("/admin/elections");
   });
   const removeCandidate = (candidate) => run(async () => {
-    if (!window.confirm(`Remove ${candidate.name}?`)) return;
+    if (!(await confirm({ title: "Remove candidate?", message: `${candidate.name} will be removed from this election.`, confirmLabel: "Remove" }))) return;
     setElection((await api(`/elections/${id}/candidates/${candidate.id}`, { method: "DELETE" })).data);
   });
   const save = async (values) => {
@@ -211,6 +212,7 @@ export function AdminElectionDetail() {
         action={(
           <div className="d-flex gap-2 align-items-center flex-wrap">
             <Status election={election} />
+            {election.open && <Link className="ui-btn ui-btn-outline ui-btn-md" to={`/vote/${id}`}><FaVoteYea /> <span>Vote</span></Link>}
             {election.open
               ? <Button icon={<FaLock />} loading={busy} onClick={() => setStatus("closed")}>Close voting</Button>
               : <Button icon={<FaVoteYea />} loading={busy} onClick={() => setStatus("open")}>Open voting</Button>}

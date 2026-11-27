@@ -409,7 +409,7 @@ form [aria-invalid="true"] { border-color: #d92d20 !important; outline-color: #d
 :root:not([data-theme="dark"]) {
   --text-primary: #000000; --text-secondary: #0d0d0d; --text-muted: #1f1f1f;
   --gray-400: #5c5c66; --gray-500: #26262b; --gray-600: #141418;
-  --bs-body-color: #000000; --bs-secondary-color: #1f1f1f; --bs-heading-color: #000000;
+  --bs-body-color: #000000; --bs-secondary-color: #1f1f1f; --bs-heading-color: inherit;
 }
 :root:not([data-theme="dark"]) .text-muted { color: var(--text-muted) !important; }
 :root:not([data-theme="dark"]) ::placeholder { color: #5c5c66; opacity: 1; }
@@ -517,3 +517,71 @@ input[type="file"]::file-selector-button {
 .ui-modal-body { overflow-y: auto; }
 /* The on-screen registration form also uses the full content width. */
 @media screen { .cuaits-paper { max-width: none; } }
+
+/* ---------- Confirmation dialog ---------- */
+.confirm-backdrop { position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; padding: 16px; background: rgba(12, 8, 30, 0.55); backdrop-filter: blur(3px); animation: menu-in 120ms ease-out; }
+.confirm-box { width: min(430px, 100%); padding: 26px; border: 1px solid var(--border); border-radius: 20px; background: var(--surface); box-shadow: 0 30px 70px -20px rgba(0, 0, 0, 0.5); text-align: center; }
+.confirm-icon { display: inline-grid; place-items: center; width: 58px; height: 58px; margin-bottom: 14px; border-radius: 50%; background: rgba(91, 66, 190, 0.14); color: var(--primary-500); }
+.confirm-icon.is-danger { background: rgba(220, 38, 38, 0.12); color: #dc2626; }
+.confirm-box h2 { margin: 0 0 8px; font-size: 1.2rem; }
+.confirm-box p { margin: 0 0 20px; color: var(--text-secondary); overflow-wrap: anywhere; }
+.confirm-actions { display: flex; gap: 10px; }
+.confirm-actions .ui-btn { flex: 1; justify-content: center; }
+.confirm-actions .ui-btn-danger { background: #c81e1e; border-color: #c81e1e; color: #fff; }
+
+/* ---------- Edit and delete icon buttons ---------- */
+.row-actions .icon-btn, .candidate-list .icon-btn, .icon-btn.edit, .icon-btn.danger { display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0; border-radius: 10px; border: 1px solid transparent; cursor: pointer; font-size: 1.05rem; transition: background 150ms, transform 150ms; }
+.icon-btn.edit, .candidate-list .icon-btn:not(.danger) { background: rgba(37, 99, 235, 0.1); color: #1d4ed8; }
+.icon-btn.danger { background: rgba(220, 38, 38, 0.1); color: #c81e1e; }
+.icon-btn.edit:hover, .icon-btn.danger:hover, .candidate-list .icon-btn:hover { transform: translateY(-1px); }
+.icon-btn.edit:hover, .candidate-list .icon-btn:not(.danger):hover { background: rgba(37, 99, 235, 0.2); }
+.icon-btn.danger:hover { background: rgba(220, 38, 38, 0.2); }
+[data-theme="dark"] .icon-btn.edit, [data-theme="dark"] .candidate-list .icon-btn:not(.danger) { color: #93b4ff; }
+[data-theme="dark"] .icon-btn.danger { color: #ff9b94; }
+.row-actions { display: inline-flex; gap: 6px; align-items: center; }
+
+/* ---------- Dropdown ---------- */
+.select-menu-anchor { position: relative; }
+.select-menu-trigger { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 48px; padding: 0.6rem 0.9rem; border: 1.5px solid var(--border-strong); border-radius: 12px; background: var(--surface); color: var(--text-primary); text-align: left; cursor: pointer; transition: border-color 150ms, box-shadow 150ms; }
+.select-menu-trigger:hover:not(:disabled) { border-color: var(--primary-400); }
+.select-menu-trigger:focus-visible, .select-menu-trigger.is-open { outline: 0; border-color: var(--primary-500); box-shadow: 0 0 0 4px rgba(91, 66, 190, 0.18); }
+.select-menu-trigger .is-placeholder { color: var(--gray-400); }
+.select-menu-trigger svg { flex-shrink: 0; transition: rotate 180ms; }
+.select-menu-trigger.is-open svg { rotate: 180deg; }
+.select-menu-popup { position: absolute; z-index: 80; left: 0; right: 0; top: calc(100% + 6px); padding: 6px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: 0 22px 45px -18px rgba(20, 10, 60, 0.45); animation: menu-in 120ms ease-out; }
+.select-menu-search { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; padding: 0 10px; border: 1px solid var(--border); border-radius: 10px; color: var(--text-secondary); }
+.select-menu-search input { flex: 1; min-width: 0; height: 36px; border: 0; outline: 0; background: transparent; color: var(--text-primary); }
+.select-menu-popup ul { max-height: 230px; margin: 0; padding: 0; overflow-y: auto; list-style: none; outline: 0; }
+.select-menu-popup li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 9px; color: var(--text-primary); cursor: pointer; }
+.select-menu-popup li.is-active { background: var(--surface-muted); }
+.select-menu-popup li[aria-selected="true"] { font-weight: 700; background: rgba(91, 66, 190, 0.14); }
+.select-menu-popup li.is-empty { cursor: default; color: var(--text-secondary); }
+.select-menu-native { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.select-menu { position: relative; }
+.ui-card:has(.select-menu), .settings-section:has(.select-menu), .cuaits-paper:has(.select-menu) { overflow: visible; }
+.login-page .select-menu .ui-field-label { font-weight: 600; }
+.paper-select { margin: 8px 0; }
+.paper-form .select-menu-trigger, .paper-form .select-menu-popup { background: #fff; border-color: #8a8aa0; }
+.paper-form .select-menu-popup li.is-active { background: #eef0f7; }
+[data-theme="dark"] .paper-form .select-menu-trigger *, [data-theme="dark"] .paper-form .select-menu-popup * { color: #1b1b29 !important; }
+/* Other dropdowns share the same look. */
+select.ui-select, .table-filter select { appearance: none; padding-right: 2.4rem; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%237a7a8c' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 0.8rem center; }
+
+/* ---------- File upload ---------- */
+.file-drop-zone { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; margin: 0; padding: 16px; border: 2px dashed var(--border-strong); border-radius: 16px; background: var(--surface-muted); cursor: pointer; text-align: left; transition: border-color 150ms, background 150ms; }
+.file-drop-zone:hover, .file-drop-zone.is-over, .file-drop-zone:focus-within { border-color: var(--primary-500); background: rgba(91, 66, 190, 0.08); }
+.file-drop-zone.has-file { border-style: solid; }
+.file-drop-zone.is-disabled { opacity: 0.6; cursor: wait; }
+.file-drop-zone:has([aria-invalid="true"]) { border-color: #d92d20; }
+.file-drop-art { display: grid; place-items: center; flex: none; width: 58px; height: 58px; overflow: hidden; border-radius: 14px; background: var(--surface); color: var(--primary-500); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1); }
+.file-drop-art img { width: 100%; height: 100%; object-fit: cover; }
+.file-drop-text { display: grid; gap: 2px; min-width: 0; }
+.file-drop-text strong { color: var(--text-primary); font-size: 0.93rem; overflow-wrap: anywhere; }
+.file-drop-text small { color: var(--text-secondary); }
+.file-drop-input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.file-drop-remove { display: inline-flex; align-items: center; gap: 5px; justify-self: start; margin-top: 6px; padding: 4px 0; border: 0; background: transparent; color: #c81e1e; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
+.paper-photo-drop { width: 150px; margin: 0; }
+.paper-photo-drop .file-drop-zone { flex-direction: column; justify-content: center; gap: 6px; min-height: 170px; padding: 10px; text-align: center; background: #fff; border-color: #8a8aa0; }
+.paper-photo-drop .file-drop-art { width: 86px; height: 100px; }
+.paper-photo-drop .file-drop-text strong { font-size: 0.78rem; }
+[data-theme="dark"] .paper-form .file-drop-text * { color: #1b1b29 !important; }

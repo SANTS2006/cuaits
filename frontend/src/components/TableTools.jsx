@@ -91,7 +91,7 @@ export function ExportBar({ name, title, fields, filtered = [], all = [], isFilt
       const rows = load ? await load(useAll ? "all" : "filtered") : useAll ? all : filtered;
       await exportTable(format, { name, title, fields: fields.filter((f) => !f.hidden), rows });
     } catch (err) {
-      (onError || window.alert)(err.message || "The export failed. Please try again.");
+      onError?.(err.message || "The export failed. Please try again.");
     } finally {
       setBusy("");
     }

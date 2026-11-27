@@ -1,3 +1,4 @@
+import { useConfirm } from "./ConfirmDialog";
 /** Executives upload a picture of the form or ID card and drag each detail into place. */
 import { useRef, useState } from "react";
 import { FaEye, FaFileUpload, FaPlus, FaSave, FaTrash } from "../lib/icons";
@@ -22,6 +23,7 @@ const imageSize = (file) => new Promise((resolve, reject) => {
 });
 
 export default function TemplateDesigner({ formKey, definition, onSaved }) {
+  const confirm = useConfirm();
   const toast = useToast();
   const [template, setTemplate] = useState(() => ({ ...EMPTY, ...definition.template }));
   const [page, setPage] = useState(0);
@@ -67,8 +69,8 @@ export default function TemplateDesigner({ formKey, definition, onSaved }) {
     }
   };
 
-  const removePage = () => {
-    if (!window.confirm("Remove this page and the details placed on it?")) return;
+  const removePage = async () => {
+    if (!(await confirm({ title: "Remove this page?", message: "The page and the details placed on it will be removed from the design.", confirmLabel: "Remove" }))) return;
     change({
       pages: template.pages.filter((_, i) => i !== page),
       placements: template.placements.filter((p) => p.page !== page).map((p) => (p.page > page ? { ...p, page: p.page - 1 } : p)),

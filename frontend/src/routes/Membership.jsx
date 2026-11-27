@@ -1,3 +1,5 @@
+import { SelectMenu } from "../components/SelectMenu";
+import { FileDrop } from "../components/FileDrop";
 import { usePrograms } from "../lib/programs";
 import { getUser, updateSession } from "../lib/session";
 import { useEffect, useMemo, useState } from "react";
@@ -333,6 +335,7 @@ export function StudentMembership() {
           set={set}
           toggleInterest={toggleInterest}
           photoUrl={photoUrl}
+          photoFile={photo}
           studentPhoto={student?.photo ? mediaUrl(student.photo) : ""}
           onPhoto={(e) => setPhoto(e.target.files?.[0] || null)}
           onSubmit={submitForm}
@@ -349,6 +352,7 @@ function CuaitsPaperForm({
   set,
   toggleInterest,
   photoUrl,
+  photoFile = null,
   studentPhoto,
   onPhoto,
   onSubmit,
@@ -379,12 +383,12 @@ function CuaitsPaperForm({
           <p>ASSOCIATION OF I.T.</p>
           <p>STUDENTS</p>
         </div>
-        <label className="cuaits-paper-photo">
-          {(photoUrl || studentPhoto) ? <img src={photoUrl || studentPhoto} alt="" /> : <span>Photo</span>}
-          {studentLocked ? null : (
-            <input type="file" accept="image/jpeg,image/png,image/webp" onChange={onPhoto} required={!photoUrl && !studentPhoto} data-max-mb="5" data-label="Passport photograph" data-error="Upload a passport photograph for your ID card." aria-label="Passport photograph" />
-          )}
-        </label>
+        {studentLocked ? (
+          <div className="cuaits-paper-photo">{(photoUrl || studentPhoto) ? <img src={photoUrl || studentPhoto} alt="" /> : <span>Photo</span>}</div>
+        ) : (
+          <FileDrop compact className="paper-photo-drop" file={photoFile} preview={studentPhoto} accept="image/jpeg,image/png,image/webp" maxMb={5} required={!photoUrl && !studentPhoto}
+            dataLabel="Passport photograph" errorMessage="Upload a passport photograph for your ID card." onFile={(chosen) => onPhoto({ target: { files: chosen ? [chosen] : [] } })} />
+        )}
       </header>
       <h2 className="cuaits-paper-title">MEMBERSHIP REGISTRATION<br />FORM</h2>
       <img src={logo} alt="" className="cuaits-paper-mark" />
@@ -403,15 +407,9 @@ function CuaitsPaperForm({
 
       <h3>Academic Information</h3>
       {on("studentId") && <PaperLine placeholder="Enter your student id number" label="Student ID Number" required={need("studentId")} readOnly={studentLocked} value={form.studentId} onChange={set("studentId")} />}
-      {on("programme") && (!studentLocked && programs.length > 0 ? (
-        <label className="paper-line">
-          <span>Program:</span>
-          <select required={need("programme")} value={programs.includes(form.programme) ? form.programme : ""} onChange={set("programme")}>
-            <option value="">Choose your program</option>
-            {programs.map((p) => <option key={p} value={p}>{p}</option>)}
-          </select>
-        </label>
-      ) : <PaperLine placeholder="Enter your program" label="Program" required={need("programme")} readOnly={studentLocked} value={form.programme} onChange={set("programme")} />)}
+      {on("programme") && (!studentLocked && programs.length > 0
+        ? <SelectMenu className="paper-select" label="Program" required={need("programme")} value={form.programme} options={programs} placeholder="Choose your program" onChange={(value) => set("programme")({ target: { value } })} />
+        : <PaperLine placeholder="Enter your program" label="Program" required={need("programme")} readOnly={studentLocked} value={form.programme} onChange={set("programme")} />)}
       {on("universityEmail") && <PaperLine pattern={EMAIL_PATTERN} title={EMAIL_NOTE} placeholder="Enter a central.edu.sl email" label="University Email Address" type="email" required={need("universityEmail")} readOnly={studentLocked} value={form.universityEmail} onChange={set("universityEmail")} />}
       {on("level") && <PaperTicks label="Year" name="level" value={form.level} options={options("level", ["1", "2", "3", "4"])} onChange={set("level")} required={need("level")} disabled={studentLocked} />}
       {on("modeOfStudy") && <PaperTicks label="Mode of Study" name="modeOfStudy" value={form.modeOfStudy} options={options("modeOfStudy", ["Full-time", "Part-time"])} onChange={set("modeOfStudy")} required={need("modeOfStudy")} disabled={studentLocked} />}

@@ -1,7 +1,7 @@
 import React from "react";
 import { Routes, Route, Outlet, Navigate } from "react-router-dom";
 import About from "./routes/About";
-import { Login, Register, ForgotPassword, ResetPassword } from "./routes/Auth";
+import { Login, Register, ForgotPassword, ResetPassword, CompleteProfile } from "./routes/Auth";
 import Contact from "./routes/Contact";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
@@ -22,7 +22,7 @@ import AdminPrograms from "./routes/AdminPrograms";
 import AdminAuditLogs from "./routes/AdminAuditLogs";
 import { useVisitLog } from "./lib/visits";
 import { useFormValidation } from "./lib/formValidation";
-import { StudentLayout, StudentOverview, StudentEvents, StudentMembership, StudentComplaints, StudentSettings, RequireStudent } from "./routes/Student";
+import { StudentLayout, StudentOverview, StudentEvents, StudentMembership, StudentComplaints, StudentSettings, RequireStudent, RequireVoter } from "./routes/Student";
 import { AdminContributions, AdminEventDetail, AdminRecords, AdminRegisteredStudents, AdminSiteContent, AdminVerifiedStudents, FormBuilderPage, Tabs } from "./routes/AdminModules";
 import VerifyMember from "./routes/VerifyMember";
 
@@ -77,8 +77,11 @@ function App() {
         <Route path="notifications/:id" element={<NotificationDetail />} />
       </Route>
     </Route>
-    <Route element={<RequireStudent />}>
+    <Route element={<RequireVoter />}>
       <Route path="vote/:id" element={<VotePage />} />
+    </Route>
+    <Route element={<RequireStudent />}>
+      <Route path="complete-profile" element={<CompleteProfile />} />
       <Route path="dashboard" element={<StudentLayout />}>
         <Route index element={<StudentOverview />} />
         <Route path="events" element={<StudentEvents />} />
