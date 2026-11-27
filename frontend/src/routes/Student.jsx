@@ -6,7 +6,7 @@ import {
   FaBell, FaHome, FaIdCard, FaRegCommentDots, FaSignOutAlt, FaUserCog,
   FaEnvelope, FaLock, FaEye, FaEyeSlash, FaSpinner, FaArrowRight, FaExclamationTriangle,
   FaUsers, FaBullhorn, FaBars, FaSearch, FaCalendarAlt, FaCog, FaChevronRight,
-  FaArrowUp, FaArrowDown, FaMinus, FaInbox, FaPlus, FaTimes, FaMapMarkerAlt, FaShoppingBag, FaBox,
+  FaArrowUp, FaArrowDown, FaMinus, FaInbox, FaPlus, FaTimes, FaMapMarkerAlt, FaShoppingBag, FaBox, FaVoteYea,
 } from "react-icons/fa";
 import { api, studentApi } from "../lib/api";
 import { GoogleSignIn } from "../components/GoogleSignIn";
@@ -94,6 +94,7 @@ const sidebarNav = [
   { to: "/dashboard", label: "Dashboard", icon: <FaHome />, key: "dashboard", end: true },
   { to: "/dashboard/events", label: "Events", icon: <FaCalendarAlt />, key: "events" },
   { to: "/dashboard/notifications", label: "Notifications", icon: <FaBell />, key: "notifications", badgeFrom: "notifications" },
+  { to: "/dashboard/elections", label: "Elections", icon: <FaVoteYea />, key: "elections" },
   { section: "Services" },
   { to: "/dashboard/membership", label: "Membership", icon: <FaIdCard />, key: "membership" },
   { to: "/dashboard/complaints", label: "My complaints", icon: <FaExclamationTriangle />, key: "complaints", badgeFrom: "complaints" },

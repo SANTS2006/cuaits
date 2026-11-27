@@ -9,7 +9,7 @@ const query = async (text, params) => {
 
 /** Holds the list of changes made while a request is being handled, for the audit log. */
 export const activity = new AsyncLocalStorage();
-const UNTRACKED = new Set(['auditLogs', 'notifications']);
+const UNTRACKED = new Set(['auditLogs', 'notifications', 'votes']);
 const track = (collection, operation, record, fields) => {
   const changes = activity.getStore();
   if (!changes || !record || UNTRACKED.has(collection) || changes.length >= 50) return;

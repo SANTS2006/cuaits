@@ -9,6 +9,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { studentView } from './lib/members.js';
 import { appUrl } from './lib/mailer.js';
+import electionRoutes from './routes/elections.js';
 import auditRoutes, { auditTrail } from './services/audit.js';
 import authRoutes from './routes/auth.js';
 import contentRoutes from './routes/content.js';
@@ -81,6 +82,7 @@ app.use('/uploads', blockPrivate, mediaRoutes(), express.static(uploadsDir, {
 app.get('/health', (req, res) => res.json({ ok: true, service: 'cuaits' }));
 
 app.use('/api/v1', auditRoutes());
+app.use('/api/v1', electionRoutes());
 app.use('/api/v1/auth', authRoutes({ studentView, notify }));
 app.use('/api/v1/notifications', notificationRoutes());
 app.use('/api/v1', contentRoutes());

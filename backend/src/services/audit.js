@@ -43,6 +43,12 @@ const RULES = [
   ['POST', /^\/forms\/[^/]+\/template-image$/, 'forms', 'Uploaded a form or ID card picture'],
   ['PUT', /^\/forms\/[^/]+\/template$/, 'forms', 'Saved a form or ID card design'],
   ['PUT', /^\/forms\//, 'forms', 'Changed form settings'],
+  ['POST', /^\/student\/elections\/[^/]+\/vote$/, 'voting', 'Cast a vote'],
+  ['POST', /^\/elections\/[^/]+\/status$/, 'voting', 'Opened or closed an election'],
+  [null, /^\/elections(\/[^/]+)?\/candidates/, 'voting', 'Changed election candidates'],
+  ['POST', /^\/elections$/, 'voting', 'Created an election'],
+  ['PUT', /^\/elections\//, 'voting', 'Changed election settings'],
+  ['DELETE', /^\/elections\//, 'voting', 'Deleted an election'],
   ['POST', /^\/events\/[^/]+\/register$/, 'events', 'Registered for an event'],
   ['POST', /^\/contact\/[^/]+\/reply$/, 'contact', 'Replied to a contact message'],
   ['POST', /^\/webhooks\//, 'payment', 'Payment provider notification'],
@@ -51,7 +57,7 @@ const RULES = [
 const VERBS = { POST: 'Created', PUT: 'Updated', PATCH: 'Updated', DELETE: 'Deleted' };
 
 export function describe(method, path) {
-  const rule = RULES.find(([m, pattern]) => m === method && pattern.test(path));
+  const rule = RULES.find(([m, pattern]) => (!m || m === method) && pattern.test(path));
   if (rule) return { category: rule[2], action: rule[3] };
   const resource = path.split('/').filter(Boolean)[0] || 'system';
   return { category: resource, action: `${VERBS[method] || method}: ${resource.replaceAll('-', ' ')}` };
@@ -95,7 +101,7 @@ export function auditTrail(req, res, next) {
       await store.insert('auditLogs', {
         ...actor, category, action: category === 'visit' ? `Visited ${String(body.path || '/').slice(0, 200)}` : action,
         method, path, status: res.statusCode, outcome: res.statusCode < 400 ? 'success' : 'failed', ip, userAgent, changes,
-        details: category === 'visit' ? {} : sanitize(body),
+        details: category === 'visit' || /\/vote$/i.test(path) ? {} : sanitize(body),
         file: req.file ? { name: String(req.file.originalname).slice(0, 160), size: req.file.size, type: req.file.mimetype } : null,
       });
     } catch (error) {

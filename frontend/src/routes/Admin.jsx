@@ -1,4 +1,4 @@
-import { FaHistory } from "react-icons/fa";
+import { FaHistory, FaVoteYea } from "react-icons/fa";
 import { TemplateSheet } from "../components/TemplateSheet";
 import { hasTemplate, sheetValues } from "../lib/sheet";
 import { useNotifications } from "../lib/live";
@@ -445,6 +445,7 @@ const sidebarNav = [
   { to: "/admin/verified-students", label: "Verified students", icon: <FaUserPlus />, key: "verified" },
   { to: "/admin/forms", label: "Forms", icon: <FaWpforms />, key: "forms", badgeFrom: "formFees" },
   { to: "/admin/id-cards", label: "ID cards", icon: <FaIdCard />, key: "id-cards", badgeFrom: "idCards" },
+  { to: "/admin/elections", label: "Elections", icon: <FaVoteYea />, key: "elections" },
   { section: "Shop and finance" },
   { to: "/admin/products", label: "Products", icon: <FaShoppingBag />, key: "products" },
   { to: "/admin/orders", label: "Orders", icon: <FaBox />, key: "orders", badgeFrom: "orders" },

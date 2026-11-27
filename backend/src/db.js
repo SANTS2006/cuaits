@@ -10,7 +10,7 @@ export const collections = [
   'admins', 'students', 'announcements', 'events', 'leadership', 'complaints', 'contactMessages',
   'memberships', 'subscribers', 'galleryImages', 'eventRsvps', 'products', 'orders', 'formFees',
   'verifiedStudents', 'emailCodes', 'passwordResets', 'notifications', 'contributions', 'records',
-  'formDefinitions', 'siteSettings', 'auditLogs',
+  'formDefinitions', 'siteSettings', 'auditLogs', 'elections', 'votes',
 ];
 
 /** Unique JSON fields per collection (case-insensitive; blank values are ignored). */
@@ -19,6 +19,7 @@ const uniqueFields = {
   students: ['email', 'studentId', 'memberNumber'],
   verifiedStudents: ['email'],
   subscribers: ['email'],
+  votes: ['voterKey'], // one vote per email in each election
 };
 
 // Tests point DB_SCHEMA at a throwaway schema so they never touch real records.

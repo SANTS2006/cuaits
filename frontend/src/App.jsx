@@ -16,6 +16,8 @@ import ComplaintBox from "./routes/ComplaintBox";
 import NotFound from "./routes/NotFound";
 import { AdminLayout, AdminDashboard, AdminResource, AdminComplaints, AdminMessages, AdminOrders, AdminFormFees, AdminIdCards, RequireAuth } from "./routes/Admin";
 import AdminSettings from "./routes/AdminSettings";
+import { AdminElections, AdminElectionDetail } from "./routes/AdminElections";
+import { StudentElections, VotePage } from "./routes/Voting";
 import AdminAuditLogs from "./routes/AdminAuditLogs";
 import { useVisitLog } from "./lib/visits";
 import { useFormValidation } from "./lib/formValidation";
@@ -67,14 +69,18 @@ function App() {
         <Route path="messages" element={<AdminMessages />} />
         <Route path="settings" element={<AdminSettings />} />
         <Route path="audit-logs" element={<AdminAuditLogs />} />
+        <Route path="elections" element={<AdminElections />} />
+        <Route path="elections/:id" element={<AdminElectionDetail />} />
         <Route path="notifications" element={<NotificationsPage />} />
         <Route path="notifications/:id" element={<NotificationDetail />} />
       </Route>
     </Route>
     <Route element={<RequireStudent />}>
+      <Route path="vote/:id" element={<VotePage />} />
       <Route path="dashboard" element={<StudentLayout />}>
         <Route index element={<StudentOverview />} />
         <Route path="events" element={<StudentEvents />} />
+        <Route path="elections" element={<StudentElections />} />
         <Route path="membership" element={<StudentMembership />} />
         <Route path="complaints" element={<StudentComplaints />} />
         <Route path="settings" element={<StudentSettings />} />
