@@ -5,7 +5,7 @@ import { Link, useParams } from "react-router-dom";
 import { FaArrowLeft, FaCheckCircle, FaVoteYea } from "../lib/icons";
 import { api, mediaUrl, studentApi } from "../lib/api";
 import { getRole, getUser } from "../lib/session";
-import { ElectionResults, byPosition, closingText } from "../components/ElectionParts";
+import { ElectionCard, ElectionResults, byPosition, closingText } from "../components/ElectionParts";
 import { PageLoader } from "../components/Loaders";
 import { Badge, Button, Card, CardHeader, EmptyState, PageHeader, useToast } from "../components/UI";
 
@@ -21,15 +21,11 @@ export function StudentElections() {
       {!items ? <PageLoader label="Loading elections…" /> : items.length === 0 ? (
         <EmptyState icon={<FaVoteYea />} title={error || "No elections yet"} description="You will be notified when voting opens." />
       ) : (
-        <div className="election-grid">
+        <div className="row row-cols-1 row-cols-md-2 row-cols-xxl-3 g-4">
           {items.map((e) => (
-            <Card key={e.id}>
-              <Badge variant={state(e).variant}>{state(e).label}</Badge>
-              <h3 className="election-title">{e.title}</h3>
-              <p className="text-muted">{e.department}</p>
-              <p className="text-muted">{closingText(e)}</p>
-              <Link className="ui-btn ui-btn-primary ui-btn-sm" to={`/vote/${e.id}`}>{e.open && !e.hasVoted ? "Vote now" : "View"}</Link>
-            </Card>
+            <ElectionCard key={e.id} election={e} to={`/vote/${e.id}`} primary={e.open && !e.hasVoted}
+              action={e.open && !e.hasVoted ? "Vote now" : "View election"}
+              status={{ label: state(e).label, tone: e.hasVoted ? "done" : e.open ? "open" : "closed" }} />
           ))}
         </div>
       )}

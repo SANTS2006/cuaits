@@ -7,7 +7,7 @@ import { QRCodeCanvas } from "qrcode.react";
 import { api, apiForm, mediaUrl } from "../lib/api";
 import { ExportBar } from "../components/TableTools";
 import { FileDrop } from "../components/FileDrop";
-import { ElectionResults, closingText } from "../components/ElectionParts";
+import { ElectionCard, ElectionResults, closingText } from "../components/ElectionParts";
 import { PageLoader } from "../components/Loaders";
 import { Badge, Button, Card, CardHeader, EmptyState, Input, Modal, PageHeader, Textarea, useToast } from "../components/UI";
 
@@ -75,15 +75,10 @@ export function AdminElections() {
       {!items ? <PageLoader label="Loading elections…" /> : items.length === 0 ? (
         <EmptyState icon={<FaVoteYea />} title="No elections yet" description="Create your first department election." />
       ) : (
-        <div className="election-grid">
+        <div className="row row-cols-1 row-cols-md-2 row-cols-xxl-3 g-4">
           {items.map((e) => (
-            <Card key={e.id}>
-              <Status election={e} />
-              <h3 className="election-title">{e.title}</h3>
-              <p className="text-muted">{e.department} · {e.candidates.length} candidates · {e.totalVotes} {e.totalVotes === 1 ? "vote" : "votes"}</p>
-              <p className="text-muted">{closingText(e)}</p>
-              <Link className="ui-btn ui-btn-outline ui-btn-sm" to={`/admin/elections/${e.id}`}>Manage</Link>
-            </Card>
+            <ElectionCard key={e.id} election={e} to={`/admin/elections/${e.id}`} action="Manage election"
+              status={{ label: e.open ? "Open" : "Closed", tone: e.open ? "open" : "closed" }} />
           ))}
         </div>
       )}

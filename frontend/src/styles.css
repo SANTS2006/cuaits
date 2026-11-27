@@ -374,8 +374,6 @@ form [aria-invalid="true"] { border-color: #d92d20 !important; outline-color: #d
 .cuaits-paper-photo + .field-error { text-align: right; }
 
 /* Elections and voting */
-.election-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
-.election-title { margin: 10px 0 4px; font-size: 1.1rem; }
 .election-qr { max-width: 240px; margin: 0 auto 10px; padding: 12px; background: #fff; border-radius: 12px; }
 .election-qr canvas { display: block; width: 100% !important; height: auto !important; }
 .election-link { overflow-wrap: anywhere; user-select: all; font-size: 0.85rem; }
@@ -458,8 +456,8 @@ input[type="file"]::file-selector-button {
 
 /* ---------- Cards ---------- */
 .ui-card, .stat-tile, .content-card, .feature-card, .settings-section, .modern-card { border-radius: 18px; border: 1px solid var(--border); box-shadow: 0 1px 2px rgba(20, 20, 40, 0.04), 0 10px 30px -18px rgba(40, 28, 89, 0.25); }
-.ui-card-hover:hover, .election-grid > .ui-card:hover { transform: translateY(-3px); box-shadow: 0 18px 40px -22px rgba(40, 28, 89, 0.45); }
-.election-grid > .ui-card, .ui-card-hover { transition: transform 180ms, box-shadow 180ms; }
+.ui-card-hover:hover { transform: translateY(-3px); box-shadow: 0 18px 40px -22px rgba(40, 28, 89, 0.45); }
+.ui-card-hover { transition: transform 180ms, box-shadow 180ms; }
 .avatar-program { max-width: 190px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .lucide { flex-shrink: 0; vertical-align: -0.125em; }
 
@@ -585,3 +583,35 @@ select.ui-select, .table-filter select { appearance: none; padding-right: 2.4rem
 .paper-photo-drop .file-drop-art { width: 86px; height: 100px; }
 .paper-photo-drop .file-drop-text strong { font-size: 0.78rem; }
 [data-theme="dark"] .paper-form .file-drop-text * { color: #1b1b29 !important; }
+
+/* ---------- Election cards (Bootstrap card) ---------- */
+.election-card { --tone: #6b7280; overflow: hidden; border: 1px solid var(--border); border-radius: 20px; background: var(--surface); color: var(--text-primary); box-shadow: 0 1px 3px rgba(20, 20, 40, 0.05), 0 18px 40px -26px rgba(40, 28, 89, 0.45); transition: transform 200ms, box-shadow 200ms; }
+.election-card:hover { transform: translateY(-5px); box-shadow: 0 26px 50px -26px rgba(40, 28, 89, 0.55); }
+.election-card.is-open { --tone: #047857; }
+.election-card.is-done { --tone: #1d4ed8; }
+.election-card-banner { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding: 18px 20px; border: 0; background: radial-gradient(circle at 85% -30%, rgba(255, 255, 255, 0.22), transparent 55%), linear-gradient(135deg, #281c59, #4b2fb5); }
+.election-card-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; background: rgba(255, 255, 255, 0.16); color: #fff; }
+.election-card-status { display: inline-flex; align-items: center; gap: 7px; padding: 7px 13px; background: #fff; color: var(--tone); font-size: 0.74rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; }
+.election-card-status i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.election-card.is-open .election-card-status i { box-shadow: 0 0 0 4px rgba(4, 120, 87, 0.18); }
+.election-card .card-body { gap: 10px; padding: 20px; }
+.election-card-title { margin: 0; font-size: 1.15rem; font-weight: 800; line-height: 1.35; overflow-wrap: anywhere; }
+.election-card-department, .election-card-closing { display: flex; align-items: flex-start; gap: 7px; margin: 0; font-size: 0.88rem; color: var(--text-secondary); }
+.election-card-department svg, .election-card-closing svg { margin-top: 3px; }
+.election-card-description { display: -webkit-box; overflow: hidden; margin: 0; font-size: 0.9rem; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.election-card-stats { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; margin-top: 4px; }
+.election-card-stats > div { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 9px; padding: 11px 13px; border-radius: 14px; background: var(--surface-muted); }
+.election-card-stats svg { grid-row: span 2; color: var(--primary-500); }
+.election-card-stats strong { font-size: 1.15rem; line-height: 1.1; }
+.election-card-stats span { font-size: 0.74rem; color: var(--text-secondary); }
+.election-card-faces { display: flex; align-items: center; padding-left: 8px; }
+.election-card-faces > * { width: 38px; height: 38px; margin-left: -8px; border: 2px solid var(--surface); border-radius: 50%; }
+.election-card-faces img { object-fit: cover; background: var(--surface-muted); }
+.election-card-faces span { display: grid; place-items: center; background: var(--surface-muted); font-size: 0.75rem; font-weight: 700; }
+.election-card .card-footer { padding: 0 20px 20px; border: 0; background: transparent; }
+.election-card-button { display: inline-flex; justify-content: center; align-items: center; gap: 8px; padding: 11px; border: 1.5px solid var(--border-strong); border-radius: 12px; color: var(--text-primary); font-weight: 700; }
+.election-card-button:hover { border-color: var(--primary-500); background: var(--surface-muted); color: var(--text-primary); }
+.election-card-button.is-primary, .election-card-button.is-primary:hover, .election-card-button.is-primary:focus { border-color: transparent; background: linear-gradient(135deg, #281c59, #4b2fb5); color: #fff; }
+.election-card-button.is-primary:hover { filter: brightness(1.15); }
+.election-card-button svg { transition: translate 150ms; }
+.election-card-button:hover svg { translate: 3px 0; }
