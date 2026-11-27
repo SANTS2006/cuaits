@@ -3,7 +3,7 @@ const BREVO_URL = 'https://api.brevo.com/v3/smtp/email';
 
 export const mailReady = () => Boolean(process.env.BREVO_API_KEY && process.env.EMAIL_FROM_ADDRESS);
 
-export const appUrl = () => (process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || 'http://localhost:5173').split(',')[0].trim().replace(/\/$/, '');
+export const appUrl = () => (process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || 'https://cuaits.onrender.com').split(',')[0].trim().replace(/\/$/, '');
 
 export const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => (
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]

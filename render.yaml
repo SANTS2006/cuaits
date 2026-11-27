@@ -12,7 +12,8 @@ services:
       - { key: NODE_VERSION, value: "22" }
       - { key: VITE_API_URL, value: /api/v1 }
       - { key: JWT_SECRET, generateValue: true }
-      - { key: APP_URL, sync: false }
+      - { key: APP_URL, value: "https://cuaits.onrender.com" }
+      - { key: CORS_ORIGIN, value: "https://cuaits.onrender.com" }
       - { key: DATABASE_URL, sync: false }
       - { key: AWS_ACCESS_KEY_ID, sync: false }
       - { key: AWS_SECRET_ACCESS_KEY, sync: false }

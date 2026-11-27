@@ -51,7 +51,7 @@ app.use(helmet({
 }));
 app.use((req, res, next) => { res.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()'); next(); });
 
-const allowedOrigins = (process.env.CORS_ORIGIN || (isProd ? '' : 'http://localhost:5173')).split(',').map((o) => o.trim()).filter(Boolean);
+const allowedOrigins = (process.env.CORS_ORIGIN || (isProd ? 'https://cuaits.onrender.com' : 'https://cuaits.onrender.com,http://localhost:5173')).split(',').map((o) => o.trim()).filter(Boolean);
 app.use('/api', cors({ origin: allowedOrigins }));
 
 // Only the path is logged: query strings can carry private checkout keys.

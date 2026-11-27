@@ -23,7 +23,7 @@ A payment is marked paid only after the server confirms it with Monime.
 
 ## Deploy on Render
 
-Create a Blueprint from `render.yaml`, then enter the environment values. Set `APP_URL` to the public address.
+Create a Blueprint from `render.yaml`, then enter the environment values. `APP_URL` and `CORS_ORIGIN` are preset to https://cuaits.onrender.com.
 Add that address to the Google OAuth client's authorised JavaScript origins.
 
 Uploaded files are stored in the private `uploads` bucket in Neon Object Storage (declared in
