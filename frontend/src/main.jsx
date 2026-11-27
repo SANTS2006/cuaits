@@ -12,6 +12,10 @@ import { BrowserRouter } from "react-router-dom";
 import { ToastProvider } from "./components/UI.jsx";
 import { ThemeProvider } from "./lib/theme.jsx";
 import { ConfirmProvider } from "./components/ConfirmDialog.jsx";
+import InstallPrompt from "./components/InstallPrompt.jsx";
+import { setupPwa } from "./lib/pwa.js";
+
+setupPwa();
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>
@@ -20,6 +24,7 @@ createRoot(document.getElementById("root")).render(
         <ToastProvider>
           <ConfirmProvider>
             <App />
+            <InstallPrompt />
           </ConfirmProvider>
         </ToastProvider>
       </ThemeProvider>
