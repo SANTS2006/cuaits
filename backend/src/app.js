@@ -21,7 +21,7 @@ import { mediaRoutes, uploadsDir } from './services/storage.js';
 
 const isProd = process.env.NODE_ENV === 'production';
 const here = dirname(fileURLToPath(import.meta.url));
-const clientDir = join(here, '..', '..', 'cuaits-frontend', 'dist');
+const clientDir = join(here, '..', '..', 'frontend', 'dist');
 const app = express();
 
 if (isProd) app.set('trust proxy', 1);

@@ -3,8 +3,8 @@
   "private": true,
   "engines": { "node": ">=22" },
   "scripts": {
-    "build": "npm ci --prefix cuaits-frontend --include=dev && npm run build --prefix cuaits-frontend && npm ci --prefix cuaits-backend --omit=dev",
-    "start": "npm start --prefix cuaits-backend",
-    "test": "npm test --prefix cuaits-backend"
+    "build": "npm ci --prefix frontend --include=dev && npm run build --prefix frontend && npm ci --prefix backend --omit=dev",
+    "start": "npm start --prefix backend",
+    "test": "npm test --prefix backend"
   }
 }
