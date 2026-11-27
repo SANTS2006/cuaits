@@ -1,3 +1,8 @@
+import { FaHistory } from "react-icons/fa";
+import { TemplateSheet } from "../components/TemplateSheet";
+import { hasTemplate, sheetValues } from "../lib/sheet";
+import { useNotifications } from "../lib/live";
+import { SESSION_EVENT, updateSession } from "../lib/session";
 import { useSeo } from "../lib/seo";
 import { getToken, getUser } from "../lib/session";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -38,6 +43,18 @@ const getAdminName = () => {
   } catch {}
   return { name: "Executive", email: "", role: "" };
 };
+
+/** The signed-in executive, kept current when the profile changes. */
+function useAdmin() {
+  const [admin, setAdmin] = useState(getAdminName);
+  useEffect(() => {
+    const refresh = () => setAdmin(getAdminName());
+    window.addEventListener(SESSION_EVENT, refresh);
+    api("/auth/admin/me").then((x) => updateSession("admin", { user: x.admin })).catch(() => {});
+    return () => window.removeEventListener(SESSION_EVENT, refresh);
+  }, []);
+  return admin;
+}
 
 /* ───────────────────────────────────────────────────────
  *  Dashboard — redesigned to match brand screenshot
@@ -418,7 +435,7 @@ export function AdminDashboard() {
 const sidebarNav = [
   { section: "Main" },
   { to: "/admin", label: "Dashboard", icon: <FaHome />, key: "dashboard", end: true },
-  { to: "/admin/notifications", label: "Notifications", icon: <FaBell />, key: "notifications" },
+  { to: "/admin/notifications", label: "Notifications", icon: <FaBell />, key: "notifications", badgeFrom: "notifications" },
   { section: "Content" },
   { to: "/admin/announcements", label: "Announcements", icon: <FaBullhorn />, key: "announcements" },
   { to: "/admin/events", label: "Events", icon: <FaCalendarAlt />, key: "events" },
@@ -437,10 +454,12 @@ const sidebarNav = [
   { to: "/admin/complaints", label: "Complaints", icon: <FaExclamationTriangle />, key: "complaints", badgeFrom: "complaints" },
   { to: "/admin/messages", label: "Messages", icon: <FaEnvelope />, key: "messages", badgeFrom: "contact" },
   { section: "System" },
+  { to: "/admin/audit-logs", label: "Audit logs", icon: <FaHistory />, key: "audit-logs" },
   { to: "/admin/settings", label: "Settings", icon: <FaCog />, key: "settings" },
 ];
 
 const useAdminCounts = () => {
+  const { unread } = useNotifications();
   const location = useLocation();
   const [counts, setCounts] = useState({ complaints: 0, contact: 0, orders: 0, formFees: 0, idCards: 0 });
   const [loading, setLoading] = useState(true);
@@ -461,8 +480,8 @@ const useAdminCounts = () => {
         idCards:    (members.data || []).filter((x) => x.registrationCompletedAt && !x.memberNumber).length,
       });
     }).finally(() => setLoading(false));
-  }, [location.pathname]);
-  return { counts, loading };
+  }, [location.pathname, unread]);
+  return { counts: { ...counts, notifications: unread }, loading };
 };
 
 /* ───────────────────────────────────────────────────────
@@ -842,13 +861,13 @@ export function AdminResource({ resource }) {
         footer={
           <>
             <Button variant="outline" size="md" onClick={() => setModalOpen(false)} disabled={saving}>Cancel</Button>
-            <Button variant="primary" size="md" onClick={submit} loading={saving}>
+            <Button variant="primary" size="md" type="submit" form="resource-form" loading={saving}>
               {saving ? "Saving…" : editing ? "Save changes" : `Create ${meta.titles[0].replace(/s$/, "")}`}
             </Button>
           </>
         }
       >
-        <form onSubmit={(e) => { e.preventDefault(); submit(e); }}>
+        <form id="resource-form" onSubmit={submit}>
           <div className="row g-3">
             {meta.fields.map((f) => {
               if (f.hidden) return null;
@@ -880,6 +899,9 @@ export function AdminResource({ resource }) {
                       <input
                         type="file"
                         accept={f.accept || "image/*"}
+                        data-max-mb="5"
+                        data-label={f.label}
+                        required={f.required && !editing}
                         onChange={(e) => {
                           const file = e.target.files?.[0];
                           setImageFile(file || null);
@@ -901,6 +923,7 @@ export function AdminResource({ resource }) {
                     label={f.label}
                     id={`field-${f.key}`}
                     {...(f.pattern ? { pattern: f.pattern } : {})}
+                    {...(f.key === "endDate" ? { "data-after": "field-startDate" } : {})}
                     type={f.type || "text"}
                     value={form[f.key] || ""}
                     required={f.required}
@@ -1306,6 +1329,8 @@ export function AdminIdCards() {
   const [review, setReview] = useState(null);
   const [preview, setPreview] = useState(null);
   const [official, setOfficial] = useState({ memberNumber: "", approvedBy: "", position: "", signature: "", date: "" });
+  const [membershipForm, setMembershipForm] = useState(null);
+  useEffect(() => { api("/forms/membership").then((x) => setMembershipForm(x.data)).catch(() => {}); }, []);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -1435,6 +1460,11 @@ export function AdminIdCards() {
       <Modal open={Boolean(review)} title="Submitted membership form" onClose={() => setReview(null)} size="xl"
         footer={review && !review.memberNumber ? null : (review ? <Button variant="outline" onClick={() => { setPreview(review); setReview(null); }}>View ID card</Button> : null)}
       >
+        {review && hasTemplate(membershipForm) ? (
+          <div className="mb-3">
+            <TemplateSheet template={membershipForm.template} values={sheetValues(review, membershipForm, { approvedBy: official.approvedBy, officialPosition: official.position, officialSignature: official.signature, officialDate: official.date })} actions filename={`cuaits-registration-${review.studentId || "form"}`} />
+          </div>
+        ) : null}
         {review ? (
           <CuaitsPaperForm
             form={formFromStudent(review)}
@@ -1460,7 +1490,7 @@ export function AdminIdCards() {
         {preview ? (
           <div className="id-card-stage">
             <p className="text-muted no-print">This card has been sent to {preview.fullName} ({preview.email}). They can open it from Membership in their dashboard.</p>
-            <MemberIdCard student={preview} />
+            <MemberIdCard student={preview} actions />
           </div>
         ) : null}
       </Modal>
@@ -1701,7 +1731,7 @@ export function AdminLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [avatarOpen, setAvatarOpen] = useState(false);
   const avatarRef = useRef(null);
-  const admin = getAdminName();
+  const admin = useAdmin();
   const { signingOut, logout } = useLogout();
   const { counts } = useAdminCounts();
 
@@ -1739,7 +1769,7 @@ export function AdminLayout() {
             ),
           )}
         </nav>
-        <SidebarProfile name={admin.name} email={admin.email} role={admin.role === "super-admin" ? "President" : admin.role || "Executive"} photo={admin.photo} to="/admin/settings" />
+        <SidebarProfile name={admin.name} email={admin.email} studentId={admin.studentId} role={admin.role === "super-admin" ? "President" : admin.role || "Executive"} photo={admin.photo} to="/admin/settings" />
         <button type="button" onClick={logout} className="sidebar-signout"><FaSignOutAlt /> <span>Sign out</span></button>
       </aside>
 
@@ -1763,7 +1793,7 @@ export function AdminLayout() {
               </div>
               <div className="admin-v2-avatar-meta d-none d-md-flex">
                 <strong>{admin.name}</strong>
-                <span>{admin.role === "super-admin" ? "President" : admin.role || "Executive"}</span>
+                <span>{admin.studentId || (admin.role === "super-admin" ? "President" : admin.role || "Executive")}</span>
               </div>
             </button>
             {avatarOpen && (
@@ -1771,6 +1801,7 @@ export function AdminLayout() {
                 <div className="user-card">
                   <strong>{admin.name}</strong>
                   <small>{admin.email}</small>
+                  {admin.studentId && <small>ID: {admin.studentId}</small>}
                 </div>
                 <button className="menu-item" onClick={() => { setAvatarOpen(false); nav("/admin/settings"); }}><FaCog /> Settings</button>
                 <button className="menu-item danger" onClick={logout}><FaSignOutAlt /> Sign out</button>
@@ -1785,25 +1816,5 @@ export function AdminLayout() {
       </div>
       {signingOut && <LogoutOverlay />}
     </div>
-  );
-}
-
-export function AdminSettings() {
-  const admin = getAdminName();
-  return (
-    <>
-      <PageHeader eyebrow="SYSTEM" title="Settings" description="Your account and password." />
-      <div className="row g-3">
-        <div className="col-lg-5">
-          <Card>
-            <div className="settings-profile-card">
-              <Avatar name={admin.name} photo={admin.photo} size={64} />
-              <div><h4>{admin.name}</h4><p>{admin.email}</p></div>
-            </div>
-          </Card>
-        </div>
-        <div className="col-lg-7"><PasswordCard /></div>
-      </div>
-    </>
   );
 }

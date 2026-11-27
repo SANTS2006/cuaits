@@ -31,13 +31,14 @@ export const TopbarLogo = ({ to }) => (
   <Link to={to} className="console-topbar-logo" aria-label="CUAITS dashboard"><img src={logo} alt="" width={34} height={34} /></Link>
 );
 
-export function SidebarProfile({ name, email, role, photo, to }) {
+export function SidebarProfile({ name, email, studentId, role, photo, to }) {
   return (
     <Link to={to} className="sidebar-profile">
       <Avatar name={name} photo={photo} />
       <span>
         <strong>{name}</strong>
         <small>{email}</small>
+        {studentId && <small>ID: {studentId}</small>}
         <em>{role}</em>
       </span>
     </Link>
@@ -51,6 +52,7 @@ export function useLogout() {
   const [signingOut, setSigningOut] = useState(false);
   const logout = useCallback(() => {
     setSigningOut(true);
+    post("/auth/signout").catch(() => {});
     setTimeout(() => {
       navigate("/", { replace: true });
       clearSession();
@@ -89,7 +91,7 @@ export function PasswordCard() {
       <form onSubmit={submit} className="stack-form">
         <Input id="pw-current" label="Current password" type="password" required autoComplete="current-password" value={form.currentPassword} onChange={set("currentPassword")} />
         <Input id="pw-new" label="New password" type="password" required pattern={PASSWORD_PATTERN} hint={PASSWORD_NOTE} autoComplete="new-password" value={form.newPassword} onChange={set("newPassword")} />
-        <Input id="pw-confirm" label="Confirm new password" type="password" required autoComplete="new-password" value={form.confirm} onChange={set("confirm")} />
+        <Input id="pw-confirm" label="Confirm new password" type="password" required data-match="pw-new" autoComplete="new-password" value={form.confirm} onChange={set("confirm")} />
         <div><Button type="submit" loading={saving}>Change password</Button></div>
       </form>
     </Card>

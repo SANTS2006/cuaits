@@ -1,7 +1,7 @@
 import { EMAIL_NOTE, placeholderFor, rulesFor } from "../lib/validate";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { FaCheck, FaExclamationTriangle, FaTimes, FaInfoCircle, FaSpinner, FaChevronLeft, FaChevronRight } from "react-icons/fa";
+import { FaCheck, FaExclamationTriangle, FaTimes, FaInfoCircle, FaSpinner, FaChevronLeft, FaChevronRight, FaEye, FaEyeSlash } from "react-icons/fa";
 
 /* ─────────────────────────────────────────────────────────────────────
  *  Button
@@ -65,12 +65,21 @@ const NO_PLACEHOLDER = ["file", "checkbox", "radio", "date", "datetime-local", "
 
 export function Input({ label, id, hint, error, containerClass = "", className = "", labelClass = "", ...rest }) {
   const type = rest.type || "text";
+  const isPassword = type === "password";
+  const [show, setShow] = useState(false);
   const placeholder = rest.placeholder || (NO_PLACEHOLDER.includes(type) ? undefined : placeholderFor(label));
   const note = hint || (type === "email" ? EMAIL_NOTE : "");
   return (
     <div className={`ui-field ${containerClass}`}>
       {label && <label htmlFor={id} className={`ui-field-label ${labelClass}`}>{label}</label>}
-      <input id={id} className={`ui-input ${error ? "ui-input-error" : ""} ${className}`} {...rulesFor(type)} {...rest} placeholder={placeholder} aria-label={label ? undefined : placeholder} />
+      <span className={isPassword ? "ui-password" : "ui-input-wrap"}>
+        <input id={id} className={`ui-input ${error ? "ui-input-error" : ""} ${className}`} {...rulesFor(type)} {...rest} type={isPassword && show ? "text" : type} placeholder={placeholder} aria-label={label ? undefined : placeholder} />
+        {isPassword && (
+          <button type="button" className="ui-password-toggle" onClick={() => setShow((v) => !v)} aria-label={show ? "Hide password" : "Show password"} aria-pressed={show}>
+            {show ? <FaEyeSlash /> : <FaEye />}
+          </button>
+        )}
+      </span>
       {error  && <p className="ui-field-error"><FaExclamationTriangle size={11} /> {error}</p>}
       {!error && note && <p className="ui-field-hint">{note}</p>}
     </div>

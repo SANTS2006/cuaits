@@ -5,6 +5,8 @@ import { FaPrint, FaUniversity } from "react-icons/fa";
 import { api, apiForm, studentApi, mediaUrl } from "../lib/api";
 import { MemberIdCard } from "../components/MemberIdCard";
 import { PageLoader } from "../components/Loaders";
+import { TemplateSheet } from "../components/TemplateSheet";
+import { hasTemplate, sheetValues } from "../lib/sheet";
 import { EMAIL_NOTE, EMAIL_PATTERN, PHONE_PATTERN } from "../lib/validate";
 import { Button, PageHeader, Badge, useToast } from "../components/UI";
 import logo from "../assets/cuaits logo.jpeg";
@@ -133,6 +135,9 @@ export function StudentMembership() {
   const [photo, setPhoto] = useState(null);
   const photoUrl = useMemo(() => (photo ? URL.createObjectURL(photo) : ""), [photo]);
 
+  const [cardTemplated, setCardTemplated] = useState(false);
+  useEffect(() => { api("/forms/idCard").then((x) => setCardTemplated(hasTemplate(x.data))).catch(() => {}); }, []);
+
   const load = async (feeId) => {
     const [cfg, state] = await Promise.all([
       api("/membership/config").catch(() => ({})),
@@ -210,15 +215,6 @@ export function StudentMembership() {
 
   const submitForm = async (e) => {
     e.preventDefault();
-    if (!photo && !student?.photo) {
-      toast.error("Upload a passport photograph for your ID card.");
-      return;
-    }
-    const wantsInterest = definition?.fields.find((f) => f.id === "interests" && f.enabled && f.required);
-    if (wantsInterest && !form.interests.length && !form.interestOther.trim()) {
-      toast.error("Select at least one area of interest.");
-      return;
-    }
     setSaving(true);
     try {
       const body = new FormData();
@@ -247,13 +243,21 @@ export function StudentMembership() {
   const cancelled = payment?.status === "cancelled" && payment?.monimeStatus !== "completed";
   const waiting = payment?.status === "pending" && !cancelled;
 
+  const templated = hasTemplate(definition);
+  const filledSheet = (values, actions, heading) => (
+    <section className="mt-3">
+      <h3 className="sheet-heading no-print">{heading}</h3>
+      <TemplateSheet template={definition.template} values={values} actions={actions} filename={`cuaits-registration-${student?.studentId || "form"}`} />
+    </section>
+  );
+
   return (
     <div>
       <PageHeader
         eyebrow="MEMBERSHIP"
         title="Registration form"
         description="Pay the form fee if one applies, complete the form, and the executive team will issue your QR ID card here."
-        action={cardIssued ? (
+        action={cardIssued && !cardTemplated ? (
           <Button variant="primary" icon={<FaPrint />} onClick={() => window.print()}>Print ID card</Button>
         ) : null}
       />
@@ -261,9 +265,11 @@ export function StudentMembership() {
       {loading ? <PageLoader label="Loading registration status…" /> : cardIssued ? (
         <div className="id-card-stage">
           <p className="no-print text-muted">Your official CUAITS ID card is ready. Print it or show the QR code for verification.</p>
-          <MemberIdCard student={student} />
+          <MemberIdCard student={student} actions />
+          {templated && filledSheet(sheetValues(student, definition), true, "Your registration form")}
         </div>
       ) : registered ? (
+        <>
         <div className="paper-form paper-form-wait">
           <div className="paper-form-head">
             <img src={logo} alt="" />
@@ -282,6 +288,8 @@ export function StudentMembership() {
           )}
           <Button variant="outline" onClick={() => load()}>Refresh status</Button>
         </div>
+        {templated && filledSheet(sheetValues(student, definition), true, "Your registration form")}
+        </>
       ) : !unlocked ? (
         <div className="paper-form">
           <div className="paper-form-head">
@@ -316,6 +324,8 @@ export function StudentMembership() {
           )}
         </div>
       ) : (
+        <>
+        {templated && filledSheet(sheetValues({ ...form }, definition, { photo: photoUrl || student?.photo || "" }), false, "Your registration form (fills in as you type below)")}
         <CuaitsPaperForm
           fields={definition?.fields}
           form={form}
@@ -327,6 +337,7 @@ export function StudentMembership() {
           onSubmit={submitForm}
           saving={saving}
         />
+        </>
       )}
     </div>
   );
@@ -369,7 +380,7 @@ function CuaitsPaperForm({
         <label className="cuaits-paper-photo">
           {(photoUrl || studentPhoto) ? <img src={photoUrl || studentPhoto} alt="" /> : <span>Photo</span>}
           {studentLocked ? null : (
-            <input type="file" accept="image/jpeg,image/png,image/webp" onChange={onPhoto} required={!photoUrl && !studentPhoto} aria-label="Passport photograph" />
+            <input type="file" accept="image/jpeg,image/png,image/webp" onChange={onPhoto} required={!photoUrl && !studentPhoto} data-max-mb="5" data-label="Passport photograph" data-error="Upload a passport photograph for your ID card." aria-label="Passport photograph" />
           )}
         </label>
       </header>
@@ -408,7 +419,7 @@ function CuaitsPaperForm({
 
       <h3>Interest and Skills</h3>
       <p className="paper-prompt">Areas of Interest (tick all that apply):</p>
-      <div className="paper-interest">
+      <div className="paper-interest" data-required-group={String(!studentLocked && Boolean(definition("interests")?.enabled && definition("interests")?.required))}>
         {interests.map((item) => (
           <label key={item} className="paper-tick">
             <input type="checkbox" checked={form.interests.includes(item)} onChange={() => toggleInterest(item)} disabled={studentLocked} />
@@ -419,13 +430,13 @@ function CuaitsPaperForm({
       </div>
       <label className="paper-area">
         <span>Skills/Experience:</span>
-        <textarea placeholder="Enter your skills" maxLength={2000} required={need("skills")} readOnly={studentLocked} rows={6} value={form.skills} onChange={set("skills")} />
+        <textarea placeholder="Enter your skills" data-label="Skills or experience" maxLength={2000} required={need("skills")} readOnly={studentLocked} rows={6} value={form.skills} onChange={set("skills")} />
       </label>
 
       <h3>Motivation</h3>
       <label className="paper-area">
         <span>In a few sentences write what motivated you to be a member of CUAITS.</span>
-        <textarea placeholder="Enter your motivation" maxLength={2000} required={need("motivation")} readOnly={studentLocked} rows={7} value={form.motivation} onChange={set("motivation")} />
+        <textarea placeholder="Enter your motivation" data-label="Motivation" maxLength={2000} required={need("motivation")} readOnly={studentLocked} rows={7} value={form.motivation} onChange={set("motivation")} />
       </label>
 
       {custom.length > 0 && !studentLocked && <h3>Additional Information</h3>}

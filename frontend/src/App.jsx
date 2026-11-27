@@ -14,7 +14,11 @@ import { NotificationsPage, NotificationDetail } from "./routes/Notifications";
 import { useReveal } from "./lib/reveal";
 import ComplaintBox from "./routes/ComplaintBox";
 import NotFound from "./routes/NotFound";
-import { AdminLayout, AdminDashboard, AdminResource, AdminComplaints, AdminMessages, AdminOrders, AdminFormFees, AdminIdCards, AdminSettings, RequireAuth } from "./routes/Admin";
+import { AdminLayout, AdminDashboard, AdminResource, AdminComplaints, AdminMessages, AdminOrders, AdminFormFees, AdminIdCards, RequireAuth } from "./routes/Admin";
+import AdminSettings from "./routes/AdminSettings";
+import AdminAuditLogs from "./routes/AdminAuditLogs";
+import { useVisitLog } from "./lib/visits";
+import { useFormValidation } from "./lib/formValidation";
 import { StudentLayout, StudentOverview, StudentEvents, StudentMembership, StudentComplaints, StudentSettings, RequireStudent } from "./routes/Student";
 import { AdminContributions, AdminEventDetail, AdminRecords, AdminRegisteredStudents, AdminSiteContent, AdminVerifiedStudents, FormBuilderPage, Tabs } from "./routes/AdminModules";
 import VerifyMember from "./routes/VerifyMember";
@@ -31,6 +35,8 @@ function PublicLayout() {
 }
 
 function App() {
+  useVisitLog();
+  useFormValidation();
   return <Routes>
     <Route path="login" element={<Login />} />
     <Route path="student-login" element={<Navigate to="/login" replace />} />
@@ -60,6 +66,7 @@ function App() {
         <Route path="complaints" element={<AdminComplaints />} />
         <Route path="messages" element={<AdminMessages />} />
         <Route path="settings" element={<AdminSettings />} />
+        <Route path="audit-logs" element={<AdminAuditLogs />} />
         <Route path="notifications" element={<NotificationsPage />} />
         <Route path="notifications/:id" element={<NotificationDetail />} />
       </Route>

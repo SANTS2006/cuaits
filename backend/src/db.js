@@ -10,7 +10,7 @@ export const collections = [
   'admins', 'students', 'announcements', 'events', 'leadership', 'complaints', 'contactMessages',
   'memberships', 'subscribers', 'galleryImages', 'eventRsvps', 'products', 'orders', 'formFees',
   'verifiedStudents', 'emailCodes', 'passwordResets', 'notifications', 'contributions', 'records',
-  'formDefinitions', 'siteSettings',
+  'formDefinitions', 'siteSettings', 'auditLogs',
 ];
 
 /** Unique JSON fields per collection (case-insensitive; blank values are ignored). */
@@ -57,6 +57,7 @@ export const ensureSchema = () => {
           ON ${tableName(name)} (lower(data->>'${field}')) WHERE coalesce(data->>'${field}', '') <> ''`);
       }
     }
+    statements.push(`CREATE INDEX IF NOT EXISTS "cuaits_auditlogs_created_idx" ON ${tableName('auditLogs')} (created_at DESC)`);
     // The database itself refuses any account email outside the university domain.
     for (const name of ['admins', 'students', 'verifiedStudents', 'emailCodes', 'subscribers']) {
       const constraint = `"cuaits_${name.toLowerCase()}_email_domain"`;

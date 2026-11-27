@@ -70,7 +70,7 @@ export default function ComplaintBox() {
                 <div className="category-grid">
                   {CATEGORIES.map(([name, Icon]) => (
                     <label key={name} className={`category-tile ${form.category === name ? "is-active" : ""}`}>
-                      <input type="radio" name="category" value={name} checked={form.category === name} onChange={set("category")} />
+                      <input type="radio" name="category" required data-error="Choose what your complaint is about." value={name} checked={form.category === name} onChange={set("category")} />
                       <Icon aria-hidden="true" /><span>{name}</span>
                     </label>
                   ))}

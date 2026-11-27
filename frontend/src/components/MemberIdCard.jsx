@@ -1,6 +1,8 @@
 import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useState } from "react";
 import { api, mediaUrl } from "../lib/api";
+import { hasTemplate, sheetValues } from "../lib/sheet";
+import { TemplateSheet } from "./TemplateSheet";
 import { useSite } from "../lib/site";
 import logo from "../assets/cuaits logo.jpeg";
 
@@ -24,13 +26,15 @@ const expiryDate = (academicYear) => {
 
 /** The card layout settings chosen by the executives. */
 function useCardDefinition() {
-  const [fields, setFields] = useState(null);
-  useEffect(() => { api("/forms/idCard").then((x) => setFields(x.data.fields)).catch(() => {}); }, []);
-  return fields;
+  const [definition, setDefinition] = useState(null);
+  useEffect(() => { api("/forms/idCard").then((x) => setDefinition(x.data)).catch(() => setDefinition({})); }, []);
+  return definition;
 }
 
-export function MemberIdCard({ student }) {
-  const definition = useCardDefinition();
+export function MemberIdCard({ student, definition: given, actions = false }) {
+  const loaded = useCardDefinition();
+  const current = given || loaded;
+  const definition = current?.fields || null;
   const site = useSite();
   const card = student?.idCard || student || {};
   const verifyUrl = memberVerifyUrl(student?.memberNumber || card.memberNumber);
@@ -58,6 +62,12 @@ export function MemberIdCard({ student }) {
     })
     : defaults;
   const yearShown = !definition || definition.some((f) => f.id === "academicYear" && f.enabled !== false);
+
+  if (!current) return <p className="text-muted">Loading ID card…</p>;
+  // An uploaded card picture replaces the built-in design.
+  if (hasTemplate(current)) {
+    return <TemplateSheet template={current.template} values={sheetValues(student || {}, current)} kind="idCard" actions={actions} filename={`cuaits-id-${studentId || "card"}`} />;
+  }
 
   return (
     <article className="id-card-print" aria-label="Official CUAITS ID card">

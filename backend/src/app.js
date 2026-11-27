@@ -9,6 +9,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { studentView } from './lib/members.js';
 import { appUrl } from './lib/mailer.js';
+import auditRoutes, { auditTrail } from './services/audit.js';
 import authRoutes from './routes/auth.js';
 import contentRoutes from './routes/content.js';
 import membershipRoutes from './routes/membership.js';
@@ -58,7 +59,10 @@ app.use('/api', cors({ origin: allowedOrigins }));
 morgan.token('path', (req) => (req.originalUrl || req.url).split('?')[0]);
 if (process.env.NODE_ENV !== 'test') app.use(morgan(':remote-addr :method :path :status :response-time ms'));
 
-app.use('/api', rateLimit({ windowMs: 15 * 60 * 1000, max: 1500, standardHeaders: true, legacyHeaders: false, message: { message: 'Too many requests. Try again shortly.' } }));
+app.use('/api', rateLimit({ windowMs: 15 * 60 * 1000, max: 5000, standardHeaders: true, legacyHeaders: false, message: { message: 'Too many requests. Try again shortly.' } }));
+
+// Records activity, so it is registered before every route that changes data.
+app.use('/api', auditTrail);
 
 // The webhook needs the raw body, so it is registered before the JSON parser.
 app.post('/api/v1/webhooks/monime', express.raw({ type: '*/*', limit: '200kb' }), handleMonimeWebhook);
@@ -76,6 +80,7 @@ app.use('/uploads', blockPrivate, mediaRoutes(), express.static(uploadsDir, {
 
 app.get('/health', (req, res) => res.json({ ok: true, service: 'cuaits' }));
 
+app.use('/api/v1', auditRoutes());
 app.use('/api/v1/auth', authRoutes({ studentView, notify }));
 app.use('/api/v1/notifications', notificationRoutes());
 app.use('/api/v1', contentRoutes());

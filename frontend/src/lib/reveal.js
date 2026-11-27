@@ -17,7 +17,8 @@ export function useReveal() {
       }
     }, { threshold: 0, rootMargin: "0px 0px -40px 0px" }); // A ratio threshold would never fire for very tall lists.
     const watch = () => document.querySelectorAll(SELECTOR).forEach((node) => {
-      if (node.classList.contains("reveal")) return;
+      // Re-observe anything still hidden: the previous page's observer may have claimed it before disconnecting.
+      if (node.classList.contains("is-visible")) return;
       node.classList.add("reveal");
       observer.observe(node);
     });

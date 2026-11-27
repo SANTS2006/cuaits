@@ -55,6 +55,7 @@ export const studentView = (student) => {
   interestOther: student.interestOther || '',
   skills: student.skills || '',
   motivation: student.motivation || '',
+  customFields: student.customFields || {},
   signature: student.signature || '',
   declarationDate: student.declarationDate || '',
   officialUse: {

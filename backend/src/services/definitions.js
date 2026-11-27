@@ -77,6 +77,13 @@ export async function saveForm(key, values) {
   return saved ? store.update('formDefinitions', saved._id, record) : store.insert('formDefinitions', record);
 }
 
+/** The uploaded picture design for a form; an empty page list restores the built-in design. */
+export async function saveTemplate(key, template) {
+  const saved = await store.find('formDefinitions', (item) => item.key === key);
+  if (saved) return store.update('formDefinitions', saved._id, { template });
+  return store.insert('formDefinitions', { ...DEFAULT_FORMS[key], template });
+}
+
 export const DEFAULT_SITE = {
   // The association's published details; executives can change them under Website content.
   emails: ['cuassociationofitstudents@gmail.com'], phones: ['+232 99 943 646', '+232 73 353 190'],

@@ -3,11 +3,11 @@ import { Router } from 'express';
 import multer from 'multer';
 import { z } from 'zod';
 import { store } from '../store.js';
-import { auth } from '../lib/session.js';
+import { auth, readSession } from '../lib/session.js';
 import { handle, isUniversityEmail, text, universityEmail, validate } from '../lib/validation.js';
 import { detectType, readStoredFile, receiveFile, removeFile, saveFile } from '../services/storage.js';
 import { splitEmails, textFromFile } from '../services/emailImport.js';
-import { getForm, getSite, saveForm, saveSite, DEFAULT_FORMS } from '../services/definitions.js';
+import { getForm, getSite, saveForm, saveSite, saveTemplate, DEFAULT_FORMS } from '../services/definitions.js';
 
 const newest = (a, b) => new Date(b.createdAt) - new Date(a.createdAt);
 const notFound = (res) => res.status(404).json({ message: 'Not found.' });
@@ -38,6 +38,17 @@ const formShape = z.object({
     enabled: z.boolean(),
     options: z.array(z.string().trim().min(1).max(80)).max(30).default([]),
   })).min(1).max(60).refine((fields) => new Set(fields.map((f) => f.id)).size === fields.length, 'Field names must be unique.'),
+});
+
+const templateImage = z.string().regex(/^\/uploads\/templates\/[\w-]+\.(jpg|png|webp)$/, 'Upload the picture again.');
+const percent = z.number().min(0).max(100);
+export const templateShape = z.object({
+  pages: z.array(z.object({ image: templateImage, width: z.number().int().positive().max(20000), height: z.number().int().positive().max(20000) })).max(4),
+  placements: z.array(z.object({
+    id: z.string().regex(/^[\w-]{1,40}$/), field: z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,39}$/), page: z.number().int().min(0).max(3),
+    x: percent, y: percent, w: percent, h: percent, size: z.number().min(0.5).max(20),
+    color: z.string().regex(/^#[0-9a-fA-F]{6}$/), bold: z.boolean(), align: z.enum(['left', 'center', 'right']), match: z.string().max(80),
+  })).max(150),
 });
 
 const link = z.string().trim().max(500).regex(/^$|^https:\/\/\S+$/, 'Links must start with https://');
@@ -151,6 +162,26 @@ export default function adminModuleRoutes({ studentView }) {
   router.put('/forms/:key', auth, validate(formShape), handle(async (req, res) => {
     if (!Object.hasOwn(DEFAULT_FORMS, req.params.key)) return notFound(res);
     res.json({ data: await saveForm(req.params.key, req.body) });
+  }));
+
+  /* ---------- Picture templates for the registration form and ID card ---------- */
+  const knownForm = (req, res, next) => (Object.hasOwn(DEFAULT_FORMS, req.params.key) ? next() : notFound(res));
+  router.post('/forms/:key/template-image', auth, knownForm, receiveFile('image', { kinds: ['image'], maxMb: 8 }), handle(async (req, res) => {
+    if (!req.file || req.fileType.ext === '.gif') return res.status(400).json({ message: 'Upload a JPG, PNG or WebP picture.' });
+    return res.status(201).json({ path: await saveFile('templates', req.file.buffer, req.fileType) });
+  }));
+  router.put('/forms/:key/template', auth, knownForm, validate(templateShape), handle(async (req, res) => {
+    res.json({ data: await saveTemplate(req.params.key, req.body) });
+  }));
+  // Same-origin copy of a stored picture, so signed-in users can download a filled form or card.
+  router.get('/media-file', handle(async (req, res) => {
+    if (!(await readSession(req))) return res.status(401).json({ message: 'Authentication required.' });
+    const path = String(req.query.path || '');
+    const match = /^\/uploads\/(?:templates|members|profiles)\/[\w-]+\.(jpg|png|webp|gif)$/.exec(path);
+    if (!match) return notFound(res);
+    const contents = await readStoredFile(path);
+    res.set({ 'Content-Type': `image/${match[1] === 'jpg' ? 'jpeg' : match[1]}`, 'X-Content-Type-Options': 'nosniff' });
+    return res.send(contents);
   }));
 
   /* ---------- Website content ---------- */

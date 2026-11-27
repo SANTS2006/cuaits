@@ -207,10 +207,10 @@ export function Register() {
         <Field label="Student ID" icon={<FaIdCard />} required maxLength={100} value={form.studentId} onChange={set("studentId")} placeholder="Enter your student ID" />
         <Field label="University email" type="email" icon={<FaEnvelope />} note={EMAIL_NOTE} required autoComplete="email" value={form.email} onChange={set("email")} placeholder="Enter your university email" />
         <Field label="Phone number (optional)" type="tel" icon={<FaPhone />} autoComplete="tel" value={form.phone} onChange={set("phone")} placeholder="Enter your phone number" />
-        <Field label="Password" type="password" icon={<FaLock />} note={PASSWORD_NOTE} required pattern={PASSWORD_PATTERN} autoComplete="new-password" value={form.password} onChange={set("password")} placeholder="Enter your password" />
-        <Field label="Confirm password" type="password" icon={<FaLock />} required autoComplete="new-password" value={form.confirm} onChange={set("confirm")} placeholder="Enter your password again" />
+        <Field label="Password" type="password" icon={<FaLock />} note={PASSWORD_NOTE} required pattern={PASSWORD_PATTERN} id="register-password" autoComplete="new-password" value={form.password} onChange={set("password")} placeholder="Enter your password" />
+        <Field label="Confirm password" type="password" icon={<FaLock />} required data-match="register-password" autoComplete="new-password" value={form.confirm} onChange={set("confirm")} placeholder="Enter your password again" />
         <label className="login-terms">
-          <input type="checkbox" required checked={acceptTerms} onChange={(e) => setAcceptTerms(e.target.checked)} />
+          <input type="checkbox" required data-error="You must agree to the Terms of Use and Privacy Policy." checked={acceptTerms} onChange={(e) => setAcceptTerms(e.target.checked)} />
           <span>I have read and agree to the <Link to="/terms" target="_blank">Terms of Use</Link> and <Link to="/privacy" target="_blank">Privacy Policy</Link>.</span>
         </label>
         <Submit busy={busy}>Create account</Submit>
@@ -263,8 +263,8 @@ export function ResetPassword() {
     <AuthShell title="Choose a new password" subtitle="Your old sessions will be signed out" error={error || (!token ? "This reset link is not valid. Request a new one." : "")} notice={done}>
       {!done && token && (
         <form onSubmit={submit}>
-          <Field label="New password" type="password" icon={<FaLock />} note={PASSWORD_NOTE} required pattern={PASSWORD_PATTERN} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Enter your new password" />
-          <Field label="Confirm new password" type="password" icon={<FaLock />} required autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder="Enter your new password again" />
+          <Field label="New password" type="password" icon={<FaLock />} note={PASSWORD_NOTE} required pattern={PASSWORD_PATTERN} id="reset-password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Enter your new password" />
+          <Field label="Confirm new password" type="password" icon={<FaLock />} required data-match="reset-password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder="Enter your new password again" />
           <Submit busy={busy}>Change password</Submit>
         </form>
       )}

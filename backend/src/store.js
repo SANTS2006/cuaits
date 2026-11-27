@@ -1,9 +1,20 @@
 import { randomUUID } from 'node:crypto';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { ensureSchema, getPool, tableName } from './db.js';
 
 const query = async (text, params) => {
   await ensureSchema();
   return getPool().query(text, params);
+};
+
+/** Holds the list of changes made while a request is being handled, for the audit log. */
+export const activity = new AsyncLocalStorage();
+const UNTRACKED = new Set(['auditLogs', 'notifications']);
+const track = (collection, operation, record, fields) => {
+  const changes = activity.getStore();
+  if (!changes || !record || UNTRACKED.has(collection) || changes.length >= 50) return;
+  const label = record.title || record.name || record.fullName || record.contributorName || record.studentName || record.customerName || record.email || record.receipt || record.key || '';
+  changes.push({ collection, operation, id: record._id, label: String(label).slice(0, 200), ...(fields ? { fields } : {}) });
 };
 
 const duplicate = (error) => {
@@ -29,6 +40,7 @@ export const store = {
     try {
       await query(`INSERT INTO ${tableName(collection)} (id, data) VALUES ($1, $2)`, [item._id, JSON.stringify(item)]);
     } catch (error) { throw duplicate(error); }
+    track(collection, 'added', item);
     return item;
   },
   /** Atomic shallow merge: concurrent updates to different fields cannot overwrite each other. */
@@ -37,6 +49,7 @@ export const store = {
     delete patch._id;
     try {
       const { rows } = await query(`UPDATE ${tableName(collection)} SET data = data || $2::jsonb WHERE id = $1 RETURNING data`, [String(id), JSON.stringify(patch)]);
+      track(collection, 'changed', rows[0]?.data, Object.keys(patch).filter((key) => key !== 'updatedAt'));
       return rows[0]?.data || null;
     } catch (error) { throw duplicate(error); }
   },
@@ -58,10 +71,36 @@ export const store = {
       `UPDATE ${tableName(collection)} SET data = data || $3::jsonb WHERE id = $1 AND data->>'status' = $2 RETURNING data`,
       [String(id), fromStatus, JSON.stringify(patch)],
     );
+    track(collection, 'changed', rows[0]?.data, Object.keys(values));
     return rows[0]?.data || null;
   },
   async remove(collection, id) {
     const { rows } = await query(`DELETE FROM ${tableName(collection)} WHERE id = $1 RETURNING data`, [String(id)]);
+    track(collection, 'removed', rows[0]?.data);
     return rows[0]?.data || null;
   },
 };
+
+/** Filtered, newest-first page of the audit log. Done in SQL because this table grows quickly. */
+export async function searchAudit({ search, actorType, category, outcome, from, to, page, pageSize }) {
+  const where = [];
+  const params = [];
+  const add = (sql, value) => { params.push(value); where.push(sql.replace('?', `$${params.length}`)); };
+  if (search) {
+    add("concat_ws(' ', data->>'actorName', data->>'actorEmail', data->>'actorStudentId', data->>'action', data->>'path', data->>'ip', data->>'changes') ILIKE ?",
+      `%${search.replace(/[\\%_]/g, '\\$&')}%`);
+  }
+  if (actorType) add("data->>'actorType' = ?", actorType);
+  if (category) add("data->>'category' = ?", category);
+  if (outcome) add("data->>'outcome' = ?", outcome);
+  if (from) add('created_at >= ?::date', from);
+  if (to) add("created_at < ?::date + interval '1 day'", to);
+  const table = tableName('auditLogs');
+  const filter = where.length ? `WHERE ${where.join(' AND ')}` : '';
+  const [count, rows, categories] = await Promise.all([
+    query(`SELECT count(*)::int AS total FROM ${table} ${filter}`, params),
+    query(`SELECT data FROM ${table} ${filter} ORDER BY created_at DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`, [...params, pageSize, (page - 1) * pageSize]),
+    query(`SELECT DISTINCT data->>'category' AS category FROM ${table} ORDER BY 1`),
+  ]);
+  return { data: rows.rows.map((row) => row.data), total: count.rows[0].total, categories: categories.rows.map((row) => row.category) };
+}

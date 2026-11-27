@@ -28,7 +28,7 @@ export function NotificationBell() {
     <div className="notif-bell" ref={boxRef}>
       <button type="button" className="icon-btn" aria-label={unread ? `${unread} unread notifications` : "Notifications"} aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         <FaBell />
-        {unread > 0 && <span className="notif-count">{unread > 9 ? "9+" : unread}</span>}
+        {unread > 0 && <span className="notif-count">{unread > 99 ? "99+" : unread}</span>}
       </button>
       {open && (
         <div className="notif-dropdown" role="menu">

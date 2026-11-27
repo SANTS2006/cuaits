@@ -7,6 +7,7 @@ import { SITE_CHANGED } from "../lib/site";
 import { EMAIL_NOTE, isUniversityEmail } from "../lib/validate";
 import { Badge, Button, Card, CardHeader, DataTable, EmptyState, Input, Modal, PageHeader, Select, Textarea, useToast } from "../components/UI";
 import { PageLoader } from "../components/Loaders";
+import TemplateDesigner from "../components/TemplateDesigner";
 
 const money = (value) => `Le ${Number(value || 0).toLocaleString()}`;
 const when = (value) => (value ? new Date(value).toLocaleString() : "—");
@@ -202,7 +203,7 @@ export function FormBuilderPage({ formKey, heading, note }) {
   const [form, setForm] = useState(null);
   const [saving, setSaving] = useState(false);
   useEffect(() => { api(`/forms/${formKey}`).then((x) => setForm(x.data)).catch((err) => toast.error(err.message)); }, [formKey, toast]);
-  if (!form) return <PageLoader label="Loading form…" />;
+  if (!form || form.key !== formKey) return <PageLoader label="Loading form…" />;
   const save = async (event) => {
     event.preventDefault();
     setSaving(true);
@@ -218,6 +219,8 @@ export function FormBuilderPage({ formKey, heading, note }) {
     }
   };
   return (
+    <>
+    <TemplateDesigner key={formKey} formKey={formKey} definition={form} onSaved={(data) => setForm((f) => ({ ...f, template: data.template }))} />
     <Card>
       <CardHeader><h3>{heading}</h3></CardHeader>
       <p className="text-muted">{note}</p>
@@ -230,6 +233,7 @@ export function FormBuilderPage({ formKey, heading, note }) {
         <div className="mt-3"><Button type="submit" icon={<FaSave />} loading={saving}>Save changes</Button></div>
       </form>
     </Card>
+    </>
   );
 }
 
@@ -281,7 +285,7 @@ export function AdminVerifiedStudents() {
         <div className="col-lg-7">
           <Card><CardHeader><h3>Enter emails</h3></CardHeader>
             <form onSubmit={(e) => { e.preventDefault(); run("text", () => post("/verified-students", { emails })); }}>
-              <Textarea id="vs-emails" label="Email addresses" rows={5} required maxLength={100000} value={emails} onChange={(e) => setEmails(e.target.value)} placeholder="Enter the emails, separated by commas, spaces or new lines" />
+              <Textarea id="vs-emails" label="Email addresses" rows={5} required data-list="university-email" maxLength={100000} value={emails} onChange={(e) => setEmails(e.target.value)} placeholder="Enter the emails, separated by commas, spaces or new lines" />
               <p className="ui-field-hint">{EMAIL_NOTE}</p>
               <Button type="submit" icon={<FaPlus />} loading={busy === "text"}>Add emails</Button>
             </form>
@@ -548,8 +552,8 @@ export function AdminSiteContent() {
         <div className="col-lg-6">
           <Card><CardHeader><h3>Contact details</h3></CardHeader>
             <div className="stack-form">
-              <Textarea id="s-emails" label="Email addresses (one per line)" rows={2} value={form.emails} onChange={set("emails")} />
-              <Textarea id="s-phones" label="Phone numbers (one per line)" rows={2} value={form.phones} onChange={set("phones")} />
+              <Textarea id="s-emails" data-list="email" label="Email addresses (one per line)" rows={2} value={form.emails} onChange={set("emails")} />
+              <Textarea id="s-phones" data-list="phone" label="Phone numbers (one per line)" rows={2} value={form.phones} onChange={set("phones")} />
               <Input id="s-address" label="Address" maxLength={300} value={form.address} onChange={set("address")} />
               <Input id="s-hours" label="Office hours" maxLength={200} value={form.officeHours} onChange={set("officeHours")} />
               <Input id="s-map" label="Map link" type="url" value={form.mapUrl} onChange={set("mapUrl")} hint="A Google Maps embed link is shown as a map." />

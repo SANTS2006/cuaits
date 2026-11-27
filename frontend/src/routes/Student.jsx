@@ -11,6 +11,7 @@ import {
 import { api, studentApi } from "../lib/api";
 import { GoogleSignIn } from "../components/GoogleSignIn";
 import { NotificationBell } from "../components/NotificationBell";
+import { useNotifications } from "../lib/live";
 import { ThemeToggle } from "../lib/theme";
 import { Avatar, PasswordCard, SidebarBrand, SidebarProfile, TopbarLogo, useLogout } from "../components/ConsoleParts";
 import { LogoutOverlay, PageLoader } from "../components/Loaders";
@@ -92,7 +93,7 @@ const sidebarNav = [
   { section: "Main" },
   { to: "/dashboard", label: "Dashboard", icon: <FaHome />, key: "dashboard", end: true },
   { to: "/dashboard/events", label: "Events", icon: <FaCalendarAlt />, key: "events" },
-  { to: "/dashboard/notifications", label: "Notifications", icon: <FaBell />, key: "notifications" },
+  { to: "/dashboard/notifications", label: "Notifications", icon: <FaBell />, key: "notifications", badgeFrom: "notifications" },
   { section: "Services" },
   { to: "/dashboard/membership", label: "Membership", icon: <FaIdCard />, key: "membership" },
   { to: "/dashboard/complaints", label: "My complaints", icon: <FaExclamationTriangle />, key: "complaints", badgeFrom: "complaints" },
@@ -124,7 +125,8 @@ export function StudentLayout() {
     return () => document.removeEventListener("mousedown", h);
   }, [avatarOpen]);
 
-  const counts = { complaints: openComplaints };
+  const { unread } = useNotifications();
+  const counts = { complaints: openComplaints, notifications: unread };
 
   return (
     <div className="admin-v2">
@@ -151,7 +153,7 @@ export function StudentLayout() {
             ),
           )}
         </nav>
-        <SidebarProfile name={student?.fullName || "Student"} email={student?.email} role="Student" photo={student?.photo || student?.avatar} to="/dashboard/settings" />
+        <SidebarProfile name={student?.fullName || "Student"} email={student?.email} studentId={student?.studentId} role="Student" photo={student?.photo || student?.avatar} to="/dashboard/settings" />
         <button type="button" onClick={logout} className="sidebar-signout"><FaSignOutAlt /> <span>Sign out</span></button>
       </aside>
 
@@ -179,6 +181,7 @@ export function StudentLayout() {
                 <div className="user-card">
                   <strong>{student?.fullName}</strong>
                   <small>{student?.email}</small>
+                  {student?.studentId && <small>ID: {student.studentId}</small>}
                 </div>
                 <button className="menu-item" onClick={() => { setAvatarOpen(false); nav("/dashboard/settings"); }}>
                   <FaCog /> Settings
@@ -312,7 +315,7 @@ export function StudentOverview() {
       <div className="dash-greeting">
         <div>
           <p className="dash-greeting-sub">{greeting},</p>
-          <h1 className="dash-greeting-name">{firstName} 👋</h1>
+          <h1 className="dash-greeting-name">{firstName}</h1>
           <p className="dash-greeting-caption">Here is your CUAITS student space for today.</p>
         </div>
         <div className="dash-date-badge">
@@ -637,10 +640,11 @@ export function StudentComplaints() {
         footer={
           <>
             <Button variant="outline" onClick={() => setModalOpen(false)}>Cancel</Button>
-            <Button variant="primary" loading={saving} onClick={submit}>{saving ? "Submitting…" : "Submit complaint"}</Button>
+            <Button variant="primary" loading={saving} type="submit" form="complaint-form">{saving ? "Submitting…" : "Submit complaint"}</Button>
           </>
         }
       >
+        <form id="complaint-form" onSubmit={submit}>
         <p className="text-muted" style={{ marginTop: 0 }}>Signed in as <strong>{student?.fullName}</strong> ({student?.studentId}).</p>
         <input className="d-none" name="website" value={form.website} readOnly tabIndex={-1} />
         <Select label="Category" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
@@ -648,6 +652,7 @@ export function StudentComplaints() {
         </Select>
         <Input label="Department / level (optional)" value={form.departmentLevel} onChange={(e) => setForm({ ...form, departmentLevel: e.target.value })} />
         <Textarea label="Tell us what happened" required rows={6} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} />
+        </form>
       </Modal>
     </div>
   );

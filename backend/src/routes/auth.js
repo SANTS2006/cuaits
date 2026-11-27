@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs';
 import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { store } from '../store.js';
+import { receiveFile, removeFile, saveFile } from '../services/storage.js';
 import { googleReady, verifyGoogleCredential } from '../googleAuth.js';
 import { appUrl, sendEmail } from '../lib/mailer.js';
 import { EMAIL_RULE_MESSAGE, handle, isUniversityEmail, optionalPhone, strongPassword, text, universityEmail, validate } from '../lib/validation.js';
@@ -31,7 +32,10 @@ export const isVerifiedStudent = async (email) => Boolean(await byEmail('verifie
 const limiter = (max, message) => rateLimit({ windowMs: 15 * 60 * 1000, max, standardHeaders: true, legacyHeaders: false, message: { message } });
 const loginLimit = () => limiter(20, 'Too many sign-in attempts. Try again later.');
 
-const adminView = (admin) => ({ id: admin._id, name: admin.name, email: admin.email, role: admin.role, photo: admin.photo || '' });
+const adminView = (admin) => ({
+  id: admin._id, name: admin.name, email: admin.email, role: admin.role, photo: admin.photo || '',
+  studentId: admin.studentId || '', phone: admin.phone || '',
+});
 
 export default function authRoutes({ studentView, notify }) {
   const router = Router();
@@ -196,6 +200,21 @@ export default function authRoutes({ studentView, notify }) {
   }));
   router.get('/admin/me', auth, (req, res) => res.json({ admin: adminView(req.admin) }));
   router.get('/student/me', studentAuth, (req, res) => res.json({ student: studentView(req.student) }));
+  router.patch('/admin/me', auth, receiveFile('photo', { kinds: ['image'], maxMb: 5 }), validate(z.object({
+    name: text(100), studentId: z.string().trim().max(100).optional(), phone: optionalPhone, removePhoto: z.enum(['true']).optional(),
+  })), handle(async (req, res) => {
+    const { removePhoto, ...patch } = req.body;
+    const previous = req.admin.photo || '';
+    if (req.file) patch.photo = await saveFile('profiles', req.file.buffer, req.fileType);
+    else if (removePhoto) patch.photo = '';
+    const updated = await store.update('admins', req.admin._id, patch);
+    if (patch.photo !== undefined && previous.startsWith('/uploads/profiles/')) {
+      await removeFile(previous).catch((error) => console.error('Old profile picture was not deleted:', error.message));
+    }
+    res.json({ admin: adminView(updated) });
+  }));
+  // Sessions are stateless; this records the sign-out in the audit log.
+  router.post('/signout', (req, res) => res.status(204).end());
   router.patch('/student/me', studentAuth, validate(z.object({
     fullName: text(100).optional(), phone: optionalPhone, departmentLevel: z.string().trim().max(100).optional(),
   })), handle(async (req, res) => {
