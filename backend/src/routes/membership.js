@@ -1,0 +1,252 @@
+/** Membership form fee, registration, ID card issuing and public verification. */
+import { Router } from 'express';
+import rateLimit from 'express-rate-limit';
+import { z } from 'zod';
+import { store } from '../store.js';
+import { auth, studentAuth } from '../lib/session.js';
+import { handle, phoneNumber, universityEmail, validate } from '../lib/validation.js';
+import { createCheckoutSession, monimeReady, toMinorUnits } from '../monime.js';
+import { appUrl } from '../lib/mailer.js';
+import { cancelCheckout, cancelPending, markPaid, syncCheckout } from '../services/payments.js';
+import { acceptUpload, commitUpload } from '../services/storage.js';
+import { getForm } from '../services/definitions.js';
+import { notify } from '../services/notifications.js';
+import { academicYearFor, latestFormFee, nextMemberNumber, publicMemberView, registrationCard, studentView, withPayerProfile } from '../lib/members.js';
+
+const PURPOSES = { membership: 'membership', 'id-card': 'idCard' };
+const feeFor = async (purpose) => Number((await getForm(purpose)).price) || 0;
+
+const startCheckout = async (fee, student, title) => {
+  const back = `${appUrl()}/dashboard/membership`;
+  const session = await createCheckoutSession({
+    name: title.slice(0, 150),
+    description: `${title} for ${student.fullName} (${fee.receipt})`.slice(0, 1000),
+    orderId: fee._id,
+    successUrl: `${back}?checkout=success&feeId=${fee._id}`,
+    cancelUrl: `${back}?checkout=cancelled&feeId=${fee._id}`,
+    lineItems: [{
+      type: 'custom', name: title.slice(0, 100), quantity: 1,
+      price: { currency: 'SLE', value: toMinorUnits(fee.amount) },
+      reference: fee._id.slice(0, 100), description: title.slice(0, 100),
+    }],
+  });
+  return store.update('formFees', fee._id, {
+    checkoutSessionId: session.id || '', checkoutUrl: session.redirectUrl || '', transactionRef: session.orderNumber || '',
+  });
+};
+
+/** Builds validation from the form the executives have configured. */
+export function registrationSchema(form) {
+  const shape = {};
+  const custom = {};
+  for (const f of form.fields.filter((item) => item.enabled)) {
+    let rule;
+    if (f.type === 'email') rule = universityEmail;
+    else if (f.type === 'phone') rule = phoneNumber;
+    else if (f.type === 'multiselect') {
+      rule = z.preprocess((value) => {
+        if (Array.isArray(value)) return value.filter(Boolean);
+        if (typeof value !== 'string' || !value.trim()) return [];
+        try { const parsed = JSON.parse(value); return Array.isArray(parsed) ? parsed.filter(Boolean) : []; }
+        catch { return value.split('|').map((item) => item.trim()).filter(Boolean); }
+      }, z.array(z.string().max(80)).max(30));
+    } else if (f.type === 'select' && f.options?.length) rule = z.enum(f.options, { error: `Choose a valid ${f.label}.` });
+    else if (f.type === 'number') rule = z.string().trim().regex(/^-?\d+(\.\d+)?$/, `${f.label} must be a number.`);
+    else if (f.type === 'date') rule = z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, `Choose a valid ${f.label}.`);
+    else if (f.type === 'photo') rule = z.string().max(500);
+    else rule = z.string().trim().min(1, `${f.label} is required.`).max(f.type === 'textarea' ? 2000 : 300);
+    const required = f.required && f.type !== 'multiselect';
+    const target = f.builtin ? shape : custom;
+    target[f.id] = required ? rule : rule.optional();
+  }
+  return z.object({
+    ...shape, ...custom,
+    interestOther: z.string().trim().max(120).optional(),
+    declaration: z.enum(['true', 'on', 'yes'], { error: 'Accept the declaration to continue.' }),
+  });
+}
+
+export default function membershipRoutes() {
+  const router = Router();
+  const payLimit = rateLimit({ windowMs: 15 * 60 * 1000, max: 20, standardHeaders: true, legacyHeaders: false });
+
+  router.get('/membership/config', handle(async (req, res) => {
+    const form = await getForm('membership');
+    res.json({ fee: Number(form.price), idCardFee: await feeFor('idCard'), currency: 'SLE', title: form.title, academicYear: academicYearFor(), checkoutEnabled: monimeReady() });
+  }));
+
+  router.get('/student/membership', studentAuth, handle(async (req, res) => {
+    const payment = await latestFormFee(req.student._id);
+    const fee = await feeFor('membership');
+    res.json({
+      student: studentView(req.student), payment, fee,
+      idCardFee: await feeFor('idCard'),
+      idCardPayment: await latestFormFee(req.student._id, 'idCard'),
+      form: await getForm('membership'),
+      formUnlocked: fee === 0 || payment?.status === 'paid',
+      registered: Boolean(req.student.registrationCompletedAt || req.student.memberNumber),
+      cardIssued: Boolean(req.student.memberNumber),
+    });
+  }));
+
+  /** Starts (or resumes) payment for the registration form or the ID card. */
+  const pay = (purpose) => handle(async (req, res) => {
+    const registered = Boolean(req.student.memberNumber || req.student.registrationCompletedAt);
+    if (purpose === 'membership' && registered) return res.status(409).json({ message: 'You already completed CUAITS registration.' });
+    if (purpose === 'idCard' && !registered) return res.status(400).json({ message: 'Complete the registration form first.' });
+    const amount = await feeFor(purpose);
+    if (amount <= 0) return res.status(400).json({ message: 'No payment is needed.' });
+    let fee = await latestFormFee(req.student._id, purpose);
+    if (fee?.status === 'pending') fee = await syncCheckout('formFees', fee); // Never start a second charge blindly.
+    if (fee?.status === 'paid') return res.json({ data: fee, redirectUrl: '' });
+    if (fee?.status === 'pending' && fee.checkoutUrl) return res.json({ data: fee, redirectUrl: fee.checkoutUrl });
+    if (!monimeReady()) return res.status(503).json({ message: 'Online payment is not available right now.' });
+    const title = (await getForm(purpose)).title;
+    const created = fee?.status === 'pending' ? fee : await store.insert('formFees', {
+      purpose, title, amount, currency: 'SLE', status: 'pending', monimeStatus: '',
+      receipt: `${purpose === 'idCard' ? 'CARD' : 'FORM'}-${Date.now().toString(36).toUpperCase()}`,
+      paymentMethod: 'monime', transactionRef: '', checkoutSessionId: '', checkoutUrl: '',
+      studentRef: req.student._id, studentName: req.student.fullName, studentId: req.student.studentId, studentEmail: req.student.email,
+      paidAt: null, confirmedAt: null, confirmedBy: '',
+    });
+    try {
+      const updated = await startCheckout(created, req.student, title);
+      return res.status(201).json({ data: updated, redirectUrl: updated.checkoutUrl });
+    } catch (error) {
+      console.error('Fee checkout failed:', error.message);
+      await cancelPending('formFees', created, 'failed');
+      return res.status(502).json({ message: 'Monime checkout could not be started. Please try again.' });
+    }
+  });
+  router.post('/student/form-fees', studentAuth, payLimit, pay('membership'));
+  router.post('/student/id-card-fees', studentAuth, payLimit, pay(PURPOSES['id-card']));
+
+  const ownFee = handle(async (req, res, next) => {
+    const fee = await store.get('formFees', req.params.id);
+    if (!fee || fee.studentRef !== req.student._id) return res.status(404).json({ message: 'Payment not found.' });
+    req.fee = fee;
+    next();
+  });
+  router.post('/student/form-fees/:id/verify', studentAuth, ownFee, handle(async (req, res) => res.json({ data: await syncCheckout('formFees', req.fee) })));
+  router.post('/student/form-fees/:id/cancel', studentAuth, ownFee, handle(async (req, res) => res.json({ data: await cancelCheckout('formFees', req.fee) })));
+
+  router.get('/form-fees', auth, handle(async (req, res) => {
+    const data = await withPayerProfile((await store.all('formFees')).reverse());
+    const paid = data.filter((f) => f.status === 'paid');
+    res.json({ data, summary: { total: data.length, paid: paid.length, pending: data.filter((f) => f.status === 'pending').length, revenue: paid.reduce((t, f) => t + Number(f.amount), 0) } });
+  }));
+  router.patch('/form-fees/:id', auth, validate(z.object({ status: z.enum(['paid', 'cancelled']).optional(), adminNotes: z.string().max(2000).optional() })), handle(async (req, res) => {
+    let fee = await store.get('formFees', req.params.id);
+    if (!fee) return res.status(404).json({ message: 'Not found.' });
+    const { status, adminNotes } = req.body;
+    if (status && status !== fee.status) {
+      if (fee.status !== 'pending') return res.status(400).json({ message: `A ${fee.status} payment cannot be marked ${status}.` });
+      fee = status === 'paid'
+        ? await markPaid('formFees', fee, { confirmedBy: req.admin.name || req.admin.email })
+        : await cancelPending('formFees', fee);
+    }
+    if (adminNotes !== undefined) fee = await store.update('formFees', fee._id, { adminNotes });
+    res.json({ data: fee });
+  }));
+
+  /* ---------- Registration ---------- */
+  const requireUnlocked = handle(async (req, res, next) => {
+    if (req.student.memberNumber || req.student.registrationCompletedAt) return res.status(409).json({ message: 'You already completed CUAITS registration.' });
+    req.membershipForm = await getForm('membership');
+    req.payment = await latestFormFee(req.student._id);
+    if (Number(req.membershipForm.price) > 0 && req.payment?.status !== 'paid') return res.status(403).json({ message: 'Pay the registration form fee before registering.' });
+    next();
+  });
+  router.post('/student/membership/register', studentAuth, payLimit, requireUnlocked, acceptUpload('members', 'photo'),
+    (req, res, next) => validate(registrationSchema(req.membershipForm))(req, res, next),
+    (req, res, next) => (req.body.photo ? next() : res.status(400).json({ message: 'Upload a passport photograph.' })),
+    commitUpload('members', 'photo'),
+    handle(async (req, res) => {
+      const { declaration, ...input } = req.body;
+      const studentId = input.studentId.trim();
+      if (await store.find('students', (s) => s._id !== req.student._id && String(s.studentId).toLowerCase() === studentId.toLowerCase())) {
+        return res.status(409).json({ message: 'Another account already uses this student ID.' });
+      }
+      const customFields = {};
+      for (const f of req.membershipForm.fields.filter((item) => !item.builtin)) {
+        if (input[f.id] !== undefined) customFields[f.id] = { label: f.label, value: input[f.id] };
+        delete input[f.id];
+      }
+      const fullName = input.fullName.replace(/\s+/g, ' ').trim();
+      const [surname = '', firstName = '', ...others] = fullName.split(' ');
+      const now = new Date().toISOString();
+      const idCard = {
+        fullName, studentId, programme: input.programme, level: input.level, sex: input.sex,
+        position: 'Member', photo: input.photo, academicYear: academicYearFor(),
+      };
+      // The sign-in email stays unchanged; `universityEmail` is recorded alongside it.
+      const student = await store.update('students', req.student._id, {
+        ...input, customFields, fullName, studentId, surname, firstName, otherNames: others.join(' '),
+        department: input.programme, departmentLevel: `${input.programme} · Year ${input.level}`,
+        position: 'Member', academicYear: idCard.academicYear, idCard, formFeeRef: req.payment?._id || '',
+        officialApprovedBy: '', officialPosition: '', officialSignature: '', officialDate: '',
+        membershipStatus: 'pending', membershipAppliedAt: now, registrationCompletedAt: now,
+      });
+      if (req.payment) await store.update('formFees', req.payment._id, { usedAt: now });
+      await notify({ audience: 'admins', type: 'id-card', title: 'Registration ready for ID card', body: `${fullName} submitted the membership form.`, href: '/admin/id-cards', refId: student._id });
+      res.status(201).json({ student: studentView(student) });
+    }));
+
+  /* ---------- Members and ID cards ---------- */
+  router.get('/members/verify/:memberNumber', rateLimit({ windowMs: 15 * 60 * 1000, max: 60, standardHeaders: true, legacyHeaders: false }), handle(async (req, res) => {
+    const number = String(req.params.memberNumber).trim().toUpperCase();
+    const student = await store.find('students', (s) => String(s.memberNumber || '').toUpperCase() === number);
+    if (!student || student.membershipStatus !== 'active') return res.status(404).json({ message: 'This membership ID could not be verified.' });
+    res.json({ data: publicMemberView(student) });
+  }));
+
+  router.get('/members', auth, handle(async (req, res) => {
+    const fees = (await store.all('formFees')).filter((f) => (f.purpose || 'membership') === 'membership' && f.status === 'paid');
+    const paid = new Map(fees.map((f) => [f.studentRef, f]));
+    const data = (await store.all('students'))
+      .filter((s) => s.registrationCompletedAt || s.memberNumber || paid.has(s._id))
+      .map((s) => ({
+        ...studentView(s), customFields: s.customFields || {},
+        paymentConfirmed: paid.has(s._id) || Boolean(s.formFeeRef),
+        formReceipt: paid.get(s._id)?.receipt || '', formPaidAt: paid.get(s._id)?.paidAt || null,
+      }))
+      .sort((a, b) => new Date(b.cardIssuedAt || b.registrationCompletedAt || b.formPaidAt || 0) - new Date(a.cardIssuedAt || a.registrationCompletedAt || a.formPaidAt || 0));
+    res.json({ data });
+  }));
+
+  const shortText = (max) => z.string().trim().max(max).optional();
+  router.post('/members/:id/issue-card', auth, validate(z.object({
+    approvedBy: shortText(120), position: shortText(80), signature: shortText(160), date: shortText(20), memberNumber: shortText(40),
+  })), handle(async (req, res) => {
+    const student = await store.get('students', req.params.id);
+    if (!student) return res.status(404).json({ message: 'Student not found.' });
+    if (!student.registrationCompletedAt && !student.memberNumber) return res.status(400).json({ message: 'This student has not completed the registration form yet.' });
+    if (!student.memberNumber && await feeFor('idCard') > 0 && (await latestFormFee(student._id, 'idCard'))?.status !== 'paid') {
+      return res.status(403).json({ message: 'This student has not paid the ID card fee.' });
+    }
+    const official = {
+      approvedBy: req.body.approvedBy || student.officialApprovedBy || '',
+      position: req.body.position || student.officialPosition || '',
+      signature: req.body.signature || student.officialSignature || '',
+      date: req.body.date || student.officialDate || '',
+    };
+    if (Object.values(official).some((value) => !value)) return res.status(400).json({ message: 'Complete FOR OFFICIAL USE ONLY (approved by, position, signature, and date) before generating the ID card.' });
+    const card = { ...(student.idCard || registrationCard(student)) };
+    if (['fullName', 'studentId', 'photo'].some((key) => !String(card[key] || '').trim())) return res.status(400).json({ message: 'The registration is missing the photo, full name or student ID.' });
+    const memberNumber = String(req.body.memberNumber || student.memberNumber || await nextMemberNumber()).trim().toUpperCase();
+    if (await store.find('students', (s) => s._id !== student._id && String(s.memberNumber || '').toUpperCase() === memberNumber)) {
+      return res.status(409).json({ message: 'That membership number is already assigned.' });
+    }
+    const now = new Date().toISOString();
+    const issued = await store.update('students', student._id, {
+      memberNumber, position: official.position, membershipStatus: 'active',
+      officialApprovedBy: official.approvedBy, officialPosition: official.position, officialSignature: official.signature, officialDate: official.date,
+      cardIssuedAt: student.cardIssuedAt || now, cardSentAt: now, cardIssuedBy: req.admin.name || req.admin.email,
+      idCard: { ...card, position: official.position, memberNumber },
+    });
+    await notify({ audience: 'selected', recipients: [issued._id], type: 'id-card', title: 'Your CUAITS ID card is ready', body: `Membership number ${memberNumber}.`, href: '/dashboard/membership', refId: issued._id, email: true });
+    res.json({ student: studentView(issued), sent: true });
+  }));
+
+  return router;
+}

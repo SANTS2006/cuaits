@@ -1,0 +1,170 @@
+:root {
+  --primary-50:  #F3F0FB;
+  --primary-100: #E4DDF6;
+  --primary-200: #C9BCEE;
+  --primary-300: #A593E1;
+  --primary-400: #7A65D1;
+  --primary-500: #5236C0;
+  --primary-600: #3B2699;
+  --primary-700: #281C59;
+  --primary-800: #1F1547;
+  --primary-900: #150E32;
+
+  --primary-color: var(--primary-700);
+  --primary-hover: var(--primary-600);
+  --primary-active: var(--primary-800);
+  --primary-light: var(--primary-50);
+  --heroSection-color: rgba(40, 28, 89, 0.6);
+
+  --accent-300: #F8D872;
+  --accent-400: #F5CE50;
+  --accent-500: #F2C230;
+  --accent-600: #D4AF37;
+  --accent-700: #C2A530;
+
+  --yelloButtons-color: var(--accent-500);
+  --darkButtons-color: rgba(209, 213, 219, 1);
+  --redButtons-color: rgba(239, 68, 68, 1);
+
+  --gray-50:  #FAFAFC;
+  --gray-100: #F4F4F7;
+  --gray-200: #E6E6EC;
+  --gray-300: #D1D1DA;
+  --gray-400: #A3A3B0;
+  --gray-500: #727283;
+  --gray-600: #515161;
+  --gray-700: #383847;
+  --gray-800: #21212D;
+  --gray-900: #14141D;
+
+  --surface: #FFFFFF;
+  --surface-subtle: var(--gray-50);
+  --surface-muted: var(--gray-100);
+  --border: var(--gray-200);
+  --border-strong: var(--gray-300);
+
+  --text-primary: var(--gray-900);
+  --text-secondary: var(--gray-600);
+  --text-muted: var(--gray-500);
+  --textWhite-Color: #FFFFFF;
+  --text-on-primary: #FFFFFF;
+
+  --navbarActiveLinkBackground-color: rgba(40, 28, 89, 0.08);
+
+  --success-50:  #ECFDF5;
+  --success-500: #10B981;
+  --success-600: #059669;
+  --success-700: #047857;
+
+  --warning-50:  #FFFBEB;
+  --warning-500: #F59E0B;
+  --warning-600: #D97706;
+  --warning-700: #B45309;
+
+  --danger-50:  #FEF2F2;
+  --danger-500: #EF4444;
+  --danger-600: #DC2626;
+  --danger-700: #B91C1C;
+
+  --info-50:  #EFF6FF;
+  --info-500: #3B82F6;
+  --info-600: #2563EB;
+  --info-700: #1D4ED8;
+
+  --fs-xs:  0.75rem;
+  --fs-sm:  0.875rem;
+  --fs-base:1rem;
+  --fs-lg:  1.125rem;
+  --fs-xl:  1.25rem;
+  --fs-2xl: 1.5rem;
+  --fs-3xl: 2rem;
+  --fs-4xl: 2.5rem;
+  --fs-5xl: 3rem;
+
+  --lh-tight:  1.2;
+  --lh-normal: 1.5;
+  --lh-relaxed:1.7;
+
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --fw-bold: 700;
+  --fw-extrabold: 800;
+
+  --sp-1: 0.25rem;
+  --sp-2: 0.5rem;
+  --sp-3: 0.75rem;
+  --sp-4: 1rem;
+  --sp-5: 1.25rem;
+  --sp-6: 1.5rem;
+  --sp-8: 2rem;
+  --sp-10: 2.5rem;
+  --sp-12: 3rem;
+  --sp-16: 4rem;
+  --sp-20: 5rem;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+  --radius-full: 9999px;
+
+  --shadow-xs: 0 1px 2px rgba(20, 20, 29, 0.04);
+  --shadow-sm: 0 2px 6px rgba(20, 20, 29, 0.06);
+  --shadow-md: 0 4px 12px rgba(40, 28, 89, 0.08);
+  --shadow-lg: 0 8px 24px rgba(40, 28, 89, 0.12);
+  --shadow-xl: 0 16px 40px rgba(40, 28, 89, 0.18);
+
+  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-base: 250ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-slow: 400ms cubic-bezier(0.4, 0, 0.2, 1);
+
+  --font-sans: 'Inter', 'Roboto', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+
+  --background-color: rgba(156, 163, 175, 0.3);
+  color-scheme: light;
+}
+
+html, body, #root {
+  min-height: 100%;
+  background: var(--surface-subtle);
+  color: var(--text-primary);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --primary-50: #1c1633;
+  --primary-100: #2a2050;
+  --primary-light: #1c1633;
+  --primary-color: #c4b5f0;
+  --primary-hover: #d6ccf6;
+  --heroSection-color: rgba(15, 10, 32, 0.72);
+  --gray-50: #14141c;
+  --gray-100: #1b1b26;
+  --gray-200: #2a2a3a;
+  --gray-300: #3c3c52;
+  --gray-400: #8d8da3;
+  --gray-500: #a9a9bc;
+  --gray-600: #c8c8d6;
+  --gray-700: #dedee8;
+  --gray-800: #ececf4;
+  --gray-900: #f7f7fb;
+  --surface: #1a1a26;
+  --surface-subtle: #101018;
+  --surface-muted: #222230;
+  --border: #2f2f42;
+  --border-strong: #484860;
+  --text-primary: #f4f4f8;
+  --text-secondary: #c6c6d4;
+  --text-muted: #9a9aaf;
+  --navbarActiveLinkBackground-color: rgba(165, 147, 225, 0.16);
+  --success-50: #10261e;
+  --warning-50: #2a210d;
+  --danger-50: #2a1214;
+  --info-50: #121a2c;
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --shadow-xl: 0 16px 40px rgba(0, 0, 0, 0.5);
+}

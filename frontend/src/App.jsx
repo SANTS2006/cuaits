@@ -1,0 +1,100 @@
+import React from "react";
+import { Routes, Route, Outlet, Navigate } from "react-router-dom";
+import About from "./routes/About";
+import { Login, Register, ForgotPassword, ResetPassword } from "./routes/Auth";
+import Contact from "./routes/Contact";
+import Navbar from "./components/Navbar";
+import Footer from "./components/Footer";
+import Home from "./routes/Home";
+import Leadership from "./routes/Leadership";
+import { Announcements, AnnouncementDetail, Events, EventDetail } from "./routes/Updates";
+import PublicShop, { ShopCheckout } from "./routes/PublicShop";
+import { Terms, Privacy } from "./routes/Legal";
+import { NotificationsPage, NotificationDetail } from "./routes/Notifications";
+import { useReveal } from "./lib/reveal";
+import ComplaintBox from "./routes/ComplaintBox";
+import NotFound from "./routes/NotFound";
+import { AdminLayout, AdminDashboard, AdminResource, AdminComplaints, AdminMessages, AdminOrders, AdminFormFees, AdminIdCards, AdminSettings, RequireAuth } from "./routes/Admin";
+import { StudentLayout, StudentOverview, StudentEvents, StudentMembership, StudentComplaints, StudentSettings, RequireStudent } from "./routes/Student";
+import { AdminContributions, AdminEventDetail, AdminRecords, AdminRegisteredStudents, AdminSiteContent, AdminVerifiedStudents, FormBuilderPage, Tabs } from "./routes/AdminModules";
+import VerifyMember from "./routes/VerifyMember";
+
+function PublicLayout() {
+  useReveal();
+  return (
+    <>
+      <Navbar />
+      <Outlet />
+      <Footer />
+    </>
+  );
+}
+
+function App() {
+  return <Routes>
+    <Route path="login" element={<Login />} />
+    <Route path="student-login" element={<Navigate to="/login" replace />} />
+    <Route path="register" element={<Register />} />
+    <Route path="forgot-password" element={<ForgotPassword />} />
+    <Route path="reset-password" element={<ResetPassword />} />
+    <Route path="admin/login" element={<Navigate to="/login" replace />} />
+    <Route element={<RequireAuth />}>
+      <Route path="admin" element={<AdminLayout />}>
+        <Route index element={<AdminDashboard />} />
+        <Route path="announcements" element={<AdminResource resource="announcements" />} />
+        <Route path="events" element={<AdminResource resource="events" />} />
+        <Route path="leadership" element={<AdminResource resource="leadership" />} />
+        <Route path="products" element={<AdminResource resource="products" />} />
+        <Route path="orders" element={<AdminOrders />} />
+        <Route path="events/:id" element={<AdminEventDetail />} />
+        <Route path="forms" element={<><Tabs items={[["/admin/forms", "Payments and students"], ["/admin/forms/design", "Registration form"]]} /><AdminFormFees /></>} />
+        <Route path="forms/design" element={<><Tabs items={[["/admin/forms", "Payments and students"], ["/admin/forms/design", "Registration form"]]} /><FormBuilderPage formKey="membership" heading="Membership registration form" note="Set the price, rename, add, hide or remove fields. Changes apply to new registrations." /></>} />
+        <Route path="form-fees" element={<Navigate to="/admin/forms" replace />} />
+        <Route path="id-cards" element={<><Tabs items={[["/admin/id-cards", "Members and cards"], ["/admin/id-cards/design", "Card settings"]]} /><AdminIdCards /></>} />
+        <Route path="id-cards/design" element={<><Tabs items={[["/admin/id-cards", "Members and cards"], ["/admin/id-cards/design", "Card settings"]]} /><FormBuilderPage formKey="idCard" heading="ID card settings" note="Set the card fee and the printed details. An added row shows the answer to a registration question with the same label." /></>} />
+        <Route path="verified-students" element={<AdminVerifiedStudents />} />
+        <Route path="verified-students/registered" element={<AdminRegisteredStudents />} />
+        <Route path="contributions" element={<AdminContributions />} />
+        <Route path="records" element={<AdminRecords />} />
+        <Route path="website" element={<AdminSiteContent />} />
+        <Route path="complaints" element={<AdminComplaints />} />
+        <Route path="messages" element={<AdminMessages />} />
+        <Route path="settings" element={<AdminSettings />} />
+        <Route path="notifications" element={<NotificationsPage />} />
+        <Route path="notifications/:id" element={<NotificationDetail />} />
+      </Route>
+    </Route>
+    <Route element={<RequireStudent />}>
+      <Route path="dashboard" element={<StudentLayout />}>
+        <Route index element={<StudentOverview />} />
+        <Route path="events" element={<StudentEvents />} />
+        <Route path="membership" element={<StudentMembership />} />
+        <Route path="complaints" element={<StudentComplaints />} />
+        <Route path="settings" element={<StudentSettings />} />
+        <Route path="profile" element={<Navigate to="/dashboard/settings" replace />} />
+        <Route path="*" element={<Navigate to="/dashboard" replace />} />
+        <Route path="notifications" element={<NotificationsPage />} />
+        <Route path="notifications/:id" element={<NotificationDetail />} />
+      </Route>
+    </Route>
+    <Route element={<PublicLayout />}>
+      <Route index element={<Home />} />
+      <Route path="about" element={<About />} />
+      <Route path="leadership" element={<Leadership />} />
+      <Route path="announcements" element={<Announcements />} />
+      <Route path="events" element={<Events />} />
+      <Route path="events/:id" element={<EventDetail />} />
+      <Route path="announcements/:id" element={<AnnouncementDetail />} />
+      <Route path="shop" element={<PublicShop />} />
+      <Route path="shop/checkout" element={<ShopCheckout />} />
+      <Route path="terms" element={<Terms />} />
+      <Route path="privacy" element={<Privacy />} />
+      <Route path="contact" element={<Contact />} />
+      <Route path="complaint-box" element={<ComplaintBox />} />
+      <Route path="verify/:memberNumber" element={<VerifyMember />} />
+      <Route path="*" element={<NotFound />} />
+    </Route>
+  </Routes>;
+}
+
+export default App;

@@ -1,0 +1,8 @@
+node_modules/
+.env
+.env.local
+.env.*.local
+cuaits-backend/.data/
+cuaits-backend/uploads/
+cuaits-frontend/dist/
+*.log

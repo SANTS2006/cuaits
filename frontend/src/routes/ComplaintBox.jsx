@@ -1,0 +1,92 @@
+import { useState } from "react";
+import { Link, Navigate } from "react-router-dom";
+import { FaCheckCircle, FaEyeSlash, FaGraduationCap, FaHandsHelping, FaPaperPlane, FaShieldAlt, FaBuilding, FaExclamationCircle, FaEllipsisH, FaReply } from "react-icons/fa";
+import { studentApi } from "../lib/api";
+import { getToken, getUser } from "../lib/session";
+import { useSeo } from "../lib/seo";
+import { Button, Input, Textarea } from "../components/UI";
+import { PageHero } from "./Public";
+
+const CATEGORIES = [
+  ["Academic", FaGraduationCap], ["Welfare", FaHandsHelping], ["Harassment", FaExclamationCircle],
+  ["Facilities", FaBuilding], ["Other", FaEllipsisH],
+];
+const MAX = 5000;
+
+export default function ComplaintBox() {
+  useSeo({ title: "Complaint Box", description: "Send a concern securely to the CUAITS executive team." });
+  const student = getUser("student");
+  const empty = { category: "Academic", message: "", departmentLevel: student?.departmentLevel || "", website: "" };
+  const [form, setForm] = useState(empty);
+  const [state, setState] = useState({ busy: false, error: "", sent: false });
+
+  if (!getToken("student") || !student) return <Navigate to="/login?next=/complaint-box" replace />;
+
+  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  const submit = async (event) => {
+    event.preventDefault();
+    setState({ busy: true, error: "", sent: false });
+    try {
+      await studentApi("/complaints", { method: "POST", body: JSON.stringify(form) });
+      setForm(empty);
+      setState({ busy: false, error: "", sent: true });
+    } catch (err) {
+      setState({ busy: false, error: err.message, sent: false });
+    }
+  };
+
+  return (
+    <main className="site-page">
+      <PageHero title="Complaint Box" eyebrow="CONFIDENTIAL SUPPORT">
+        <p>Tell the CUAITS executive team what is wrong. We will follow up and reply in your account.</p>
+      </PageHero>
+      <section className="container page-section">
+        <div className="complaint-layout">
+          <aside className="complaint-aside">
+            <h2>How it works</h2>
+            <ul>
+              <li><FaShieldAlt aria-hidden="true" /><span><strong>Private</strong>Only you and the executive team can see your complaint.</span></li>
+              <li><FaEyeSlash aria-hidden="true" /><span><strong>Handled with care</strong>It is never published on the website.</span></li>
+              <li><FaReply aria-hidden="true" /><span><strong>Tracked</strong>Follow its status and replies from your dashboard.</span></li>
+            </ul>
+            <Link to="/dashboard/complaints">View my complaints</Link>
+          </aside>
+          {state.sent ? (
+            <div className="register-card is-done">
+              <FaCheckCircle aria-hidden="true" />
+              <h2>Complaint received</h2>
+              <p>The executive team has been notified.</p>
+              <Button onClick={() => setState({ busy: false, error: "", sent: false })}>Send another</Button>
+            </div>
+          ) : (
+            <form className="complaint-card stack-form" onSubmit={submit}>
+              <div className="complaint-who">
+                <span>{(student.fullName || "S").charAt(0)}</span>
+                <div><strong>{student.fullName}</strong><small>{student.studentId}</small></div>
+              </div>
+              {state.error && <p className="form-alert" role="alert">{state.error}</p>}
+              <fieldset>
+                <legend>What is it about?</legend>
+                <div className="category-grid">
+                  {CATEGORIES.map(([name, Icon]) => (
+                    <label key={name} className={`category-tile ${form.category === name ? "is-active" : ""}`}>
+                      <input type="radio" name="category" value={name} checked={form.category === name} onChange={set("category")} />
+                      <Icon aria-hidden="true" /><span>{name}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <input className="d-none" tabIndex="-1" autoComplete="off" aria-hidden="true" value={form.website} onChange={set("website")} />
+              <Input id="c-level" label="Department and level (optional)" maxLength={100} value={form.departmentLevel} onChange={set("departmentLevel")} />
+              <div>
+                <Textarea id="c-message" label="Your complaint" rows={7} required minLength={10} maxLength={MAX} value={form.message} onChange={set("message")} />
+                <small className="char-count">{form.message.length} / {MAX}</small>
+              </div>
+              <Button type="submit" block loading={state.busy} icon={<FaPaperPlane />}>Submit complaint</Button>
+            </form>
+          )}
+        </div>
+      </section>
+    </main>
+  );
+}
