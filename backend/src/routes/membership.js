@@ -3,7 +3,7 @@ import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { store } from '../store.js';
-import { auth, studentAuth } from '../lib/session.js';
+import { auth, memberAuth } from '../lib/session.js';
 import { handle, phoneNumber, universityEmail, validate } from '../lib/validation.js';
 import { createCheckoutSession, monimeReady, toMinorUnits } from '../monime.js';
 import { appUrl } from '../lib/mailer.js';
@@ -91,7 +91,7 @@ export default function membershipRoutes() {
     res.json({ fee: Number(form.price), idCardFee: await feeFor('idCard'), currency: 'SLE', title: form.title, academicYear: academicYearFor(), checkoutEnabled: monimeReady() });
   }));
 
-  router.get('/student/membership', studentAuth, handle(async (req, res) => {
+  router.get('/student/membership', memberAuth, handle(async (req, res) => {
     const payment = await latestFormFee(req.student._id);
     const fee = await feeFor('membership');
     res.json({
@@ -134,8 +134,8 @@ export default function membershipRoutes() {
       return res.status(502).json({ message: 'Monime checkout could not be started. Please try again.' });
     }
   });
-  router.post('/student/form-fees', studentAuth, payLimit, pay('membership'));
-  router.post('/student/id-card-fees', studentAuth, payLimit, pay(PURPOSES['id-card']));
+  router.post('/student/form-fees', memberAuth, payLimit, pay('membership'));
+  router.post('/student/id-card-fees', memberAuth, payLimit, pay(PURPOSES['id-card']));
 
   const ownFee = handle(async (req, res, next) => {
     const fee = await store.get('formFees', req.params.id);
@@ -143,8 +143,8 @@ export default function membershipRoutes() {
     req.fee = fee;
     next();
   });
-  router.post('/student/form-fees/:id/verify', studentAuth, ownFee, handle(async (req, res) => res.json({ data: await syncCheckout('formFees', req.fee) })));
-  router.post('/student/form-fees/:id/cancel', studentAuth, ownFee, handle(async (req, res) => res.json({ data: await cancelCheckout('formFees', req.fee) })));
+  router.post('/student/form-fees/:id/verify', memberAuth, ownFee, handle(async (req, res) => res.json({ data: await syncCheckout('formFees', req.fee) })));
+  router.post('/student/form-fees/:id/cancel', memberAuth, ownFee, handle(async (req, res) => res.json({ data: await cancelCheckout('formFees', req.fee) })));
 
   router.get('/form-fees', auth, handle(async (req, res) => {
     const data = await withPayerProfile((await store.all('formFees')).reverse());
@@ -173,7 +173,7 @@ export default function membershipRoutes() {
     if (Number(req.membershipForm.price) > 0 && req.payment?.status !== 'paid') return res.status(403).json({ message: 'Pay the registration form fee before registering.' });
     next();
   });
-  router.post('/student/membership/register', studentAuth, payLimit, requireUnlocked, acceptUpload('members', 'photo'),
+  router.post('/student/membership/register', memberAuth, payLimit, requireUnlocked, acceptUpload('members', 'photo'),
     (req, res, next) => validate(registrationSchema(req.membershipForm))(req, res, next),
     (req, res, next) => (req.body.photo ? next() : res.status(400).json({ message: 'Upload a passport photograph.' })),
     handle(async (req, res, next) => {

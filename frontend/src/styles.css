@@ -19,7 +19,7 @@ a, a:hover, a:focus, a:active, .btn-link:hover, .dash-view-all:hover, .login-for
   --gray-500: #e4e4ef; --gray-600: #f4f4fa;
   --bs-body-color: #ffffff; --bs-secondary-color: #e4e4ef; --bs-heading-color: #ffffff;
 }
-[data-theme="dark"] body, [data-theme="dark"] :is(h1, h2, h3, h4, h5, h6, p, li, td, th, dt, dd, label, legend, small, time, .text-muted, .lead) { color: #ffffff !important; }
+[data-theme="dark"] body, [data-theme="dark"] :is(h1, h2, h3, h4, h5, h6, p, li, td, th, dt, dd, label, legend, small, time, .text-muted, .lead):not(.id-face *) { color: #ffffff !important; }
 [data-theme="dark"] :is(.login-field > span, .login-remember, .login-meta label, .login-terms, .form-label, .ui-field-label, .paper-line span) { color: #ffffff !important; }
 [data-theme="dark"] :is(.ui-input, .ui-select, .ui-textarea, .form-control, .form-select, .login-input input, .ar-search-input) { color: #ffffff; }
 [data-theme="dark"] ::placeholder { color: #b9b9cc; opacity: 1; }
@@ -722,3 +722,6 @@ input::-webkit-calendar-picker-indicator { width: 20px; height: 20px; opacity: 1
 .install-close { display: grid; place-items: center; width: 30px; height: 30px; flex: none; border: 0; border-radius: 8px; background: transparent; color: var(--text-secondary); cursor: pointer; }
 .install-close:hover { background: var(--surface-muted); }
 @media print { .install-prompt { display: none !important; } }
+
+/* Space between the sign-in or create-account button and Google sign-in. */
+.login-page .login-google-wrap { margin-top: 18px; }

@@ -11,7 +11,8 @@ const push = (match, event) => {
 };
 
 const isFor = (item, session) => (session.type === 'admin'
-  ? item.audience === 'admins'
+  // Executives also receive what is sent to their own membership record.
+  ? item.audience === 'admins' || (item.audience === 'selected' && Boolean(session.account.memberId) && item.recipients?.includes(session.account.memberId))
   : item.audience === 'students' || (item.audience === 'selected' && item.recipients?.includes(session.account._id)));
 
 /**

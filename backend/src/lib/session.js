@@ -1,6 +1,7 @@
 import jwt from 'jsonwebtoken';
 import { store } from '../store.js';
 import { needsProfile } from './members.js';
+import { memberRecordFor } from './memberRecord.js';
 
 /** A student who has not finished their profile may read, but not submit anything outside /auth. */
 const profileBlocked = (req, type, account) => type === 'student' && req.method !== 'GET'
@@ -40,6 +41,17 @@ export const auth = requireType('admin', 'admin', 'Authentication required.');
 export const studentAuth = requireType('student', 'student', 'Student authentication required.');
 export const superAdminOnly = (req, res, next) => (req.admin?.role === 'super-admin'
   ? next() : res.status(403).json({ message: 'Only the president account can do this.' }));
+/** Membership is open to students and executives; `req.student` is the membership record either way. */
+export const memberAuth = async (req, res, next) => {
+  try {
+    const session = await readSession(req);
+    if (!session) return res.status(401).json({ message: 'Sign in to continue.' });
+    if (profileBlocked(req, session.type, session.account)) return res.status(403).json({ message: PROFILE_MESSAGE });
+    req.student = session.type === 'admin' ? await memberRecordFor(session.account) : session.account;
+    return next();
+  } catch (error) { return next(error); }
+};
+
 /** Voting is open to students and executives. */
 export const voterAuth = async (req, res, next) => {
   try {

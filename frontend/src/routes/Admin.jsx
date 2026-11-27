@@ -434,6 +434,7 @@ const sidebarNav = [
   { section: "Main" },
   { to: "/admin", label: "Dashboard", icon: <FaHome />, key: "dashboard", end: true },
   { to: "/admin/notifications", label: "Notifications", icon: <FaBell />, key: "notifications", badgeFrom: "notifications" },
+  { to: "/admin/membership", label: "My membership", icon: <FaIdCard />, key: "my-membership" },
   { section: "Content" },
   { to: "/admin/announcements", label: "Announcements", icon: <FaBullhorn />, key: "announcements" },
   { to: "/admin/events", label: "Events", icon: <FaCalendarAlt />, key: "events" },

@@ -61,13 +61,14 @@ export function RequireStudent() {
     if (token) studentApi("/auth/student/me").then((x) => updateSession("student", { user: x.student })).catch(() => {});
   }, [token]);
   const here = encodeURIComponent(loc.pathname + loc.search);
+  if (!token && getToken("admin") && loc.pathname === "/dashboard/membership") return <Navigate to={`/admin/membership${loc.search}`} replace />;
   if (!token) return <Navigate to={`/login?next=${here}`} replace />;
   const completing = loc.pathname === "/complete-profile";
   if (student?.needsProfile && !completing) return <Navigate to={`/complete-profile?next=${here}`} replace />;
   return <Outlet />;
 }
 
-/** The ballot is for any signed-in account: students and executives. */
+/** The ballot and payment pages are for any signed-in account: students and executives. */
 export function RequireVoter() {
   return getToken("admin") ? <Outlet /> : <RequireStudent />;
 }

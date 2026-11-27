@@ -74,6 +74,7 @@ function App() {
         <Route path="audit-logs" element={<AdminAuditLogs />} />
         <Route path="programs" element={<AdminPrograms />} />
         <Route path="payments" element={<AdminPayments />} />
+        <Route path="membership" element={<StudentMembership />} />
         <Route path="elections" element={<AdminElections />} />
         <Route path="elections/:id" element={<AdminElectionDetail />} />
         <Route path="notifications" element={<NotificationsPage />} />
@@ -82,10 +83,10 @@ function App() {
     </Route>
     <Route element={<RequireVoter />}>
       <Route path="vote/:id" element={<VotePage />} />
+      <Route path="payment/success" element={<PaymentSuccess />} />
     </Route>
     <Route element={<RequireStudent />}>
       <Route path="complete-profile" element={<CompleteProfile />} />
-      <Route path="payment/success" element={<PaymentSuccess />} />
       <Route path="dashboard" element={<StudentLayout />}>
         <Route index element={<StudentOverview />} />
         <Route path="events" element={<StudentEvents />} />

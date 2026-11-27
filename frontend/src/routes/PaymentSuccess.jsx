@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ArrowRight, CircleCheck, Clock, RefreshCw, TriangleAlert } from "lucide-react";
-import { studentApi } from "../lib/api";
+import { api } from "../lib/api";
+import { getRole } from "../lib/session";
 import { LogoSpinner } from "../components/Loaders";
 
 export default function PaymentSuccess() {
@@ -11,7 +12,7 @@ export default function PaymentSuccess() {
   const [state, setState] = useState({ loading: true, fee: null, error: "" });
   const tries = useRef(0);
 
-  const check = useCallback(() => studentApi(`/student/form-fees/${encodeURIComponent(feeId)}/verify`, { method: "POST" })
+  const check = useCallback(() => api(`/student/form-fees/${encodeURIComponent(feeId)}/verify`, { method: "POST" })
     .then((x) => { setState({ loading: false, fee: x.data, error: "" }); return x.data; })
     .catch((err) => setState({ loading: false, fee: null, error: err.message })), [feeId]);
 
@@ -31,6 +32,8 @@ export default function PaymentSuccess() {
   const { loading, fee, error } = state;
   const paid = fee?.status === "paid";
   const card = fee?.purpose === "idCard";
+  const executive = getRole() === "admin";
+  const membership = executive ? "/admin/membership" : "/dashboard/membership";
   return (
     <main className="payment-result">
       <div className="payment-result-card" role="status">
@@ -40,7 +43,7 @@ export default function PaymentSuccess() {
             <h1>Payment successful</h1>
             <p>We received your payment of <strong>SLE {Number(fee.amount).toLocaleString()}</strong> for {fee.title || "CUAITS"}.</p>
             <dl><div><dt>Receipt number</dt><dd>{fee.receipt}</dd></div></dl>
-            <Link className="ui-btn ui-btn-primary ui-btn-lg" to="/dashboard/membership">
+            <Link className="ui-btn ui-btn-primary ui-btn-lg" to={membership}>
               <span>{card ? "Go to my membership" : "Fill the registration form"}</span> <ArrowRight size={18} aria-hidden="true" />
             </Link>
           </>
@@ -52,7 +55,7 @@ export default function PaymentSuccess() {
             <button type="button" className="ui-btn ui-btn-primary ui-btn-md" onClick={check}><RefreshCw size={16} aria-hidden="true" /> <span>Check again</span></button>
           </>
         )}
-        {!loading && <Link to="/dashboard" className="payment-result-back">Back to dashboard</Link>}
+        {!loading && <Link to={executive ? "/admin" : "/dashboard"} className="payment-result-back">Back to dashboard</Link>}
       </div>
     </main>
   );

@@ -4,11 +4,11 @@ import { DEPARTMENT } from "../lib/constants";
 import { SelectMenu } from "../components/SelectMenu";
 import { FileDrop } from "../components/FileDrop";
 import { usePrograms } from "../lib/programs";
-import { getUser, updateSession } from "../lib/session";
+import { getRole, getUser, updateSession } from "../lib/session";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { FaPrint, FaUniversity } from "../lib/icons";
-import { api, apiForm, studentApi, mediaUrl } from "../lib/api";
+import { api, apiForm, mediaUrl } from "../lib/api";
 import { MemberIdCard } from "../components/MemberIdCard";
 import { PageLoader } from "../components/Loaders";
 import { TemplateSheet } from "../components/TemplateSheet";
@@ -28,11 +28,13 @@ const INTERESTS = [
   "UI/UX Design",
 ];
 
+// For an executive the membership record comes from the server and is not stored as the signed-in user.
+const isExecutive = () => getRole() === "admin";
 const readStudent = () => {
-  try { return getUser("student"); }
+  try { return isExecutive() ? null : getUser("student"); }
   catch { return null; }
 };
-const saveStudent = (student) => updateSession("student", { user: student });
+const saveStudent = (student) => { if (!isExecutive()) updateSession("student", { user: student }); };
 
 /** First, middle and surname; worked out from the full name when they were never stored. */
 const splitName = (student) => {
@@ -158,7 +160,7 @@ export function StudentMembership() {
   const load = async (feeId) => {
     const [cfg, state] = await Promise.all([
       api("/membership/config").catch(() => ({})),
-      studentApi("/student/membership"),
+      api("/student/membership"),
     ]);
     setConfig((prev) => ({ ...prev, ...cfg }));
     setDefinition(state.form || null);
@@ -174,7 +176,7 @@ export function StudentMembership() {
     }
     const open = [state.payment, state.idCardPayment].find((p) => p?._id === feeId && p.status === "pending");
     if (open) {
-      const verified = await studentApi(`/student/form-fees/${feeId}/verify`, { method: "POST" }).catch(() => null);
+      const verified = await api(`/student/form-fees/${feeId}/verify`, { method: "POST" }).catch(() => null);
       if (verified?.data?.status === "paid") await load();
     }
   };
@@ -187,7 +189,7 @@ export function StudentMembership() {
     const boot = async () => {
       let latest = null;
       if (checkout === "cancelled" && feeId) {
-        const cancelledPay = await studentApi(`/student/form-fees/${feeId}/cancel`, { method: "POST" }).catch(() => null);
+        const cancelledPay = await api(`/student/form-fees/${feeId}/cancel`, { method: "POST" }).catch(() => null);
         latest = cancelledPay?.data || null;
         if (latest) setPayment(latest);
       }
@@ -217,7 +219,7 @@ export function StudentMembership() {
   const pay = async (path = "/student/form-fees") => {
     setPaying(true);
     try {
-      const data = await studentApi(typeof path === "string" ? path : "/student/form-fees", { method: "POST", body: JSON.stringify({}) });
+      const data = await api(typeof path === "string" ? path : "/student/form-fees", { method: "POST", body: JSON.stringify({}) });
       if (data.redirectUrl) {
         window.location.href = data.redirectUrl;
         return;
