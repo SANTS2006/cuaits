@@ -1,6 +1,6 @@
 import { LevelField, levelName } from "../components/StudyFields";
 import { useLiveRefresh } from "../lib/live";
-import { FileQuestion, MessagesSquare } from "lucide-react";
+import { FileQuestion, MessagesSquare, PenLine } from "lucide-react";
 import { WebsiteLink } from "../components/ConsoleParts";
 import { Card } from "../components/UI";
 import { DEPARTMENT } from "../lib/constants";
@@ -105,6 +105,7 @@ const sidebarNav = [
   { to: "/dashboard/notifications", label: "Notifications", icon: <FaBell />, key: "notifications", badgeFrom: "notifications" },
   { to: "/dashboard/elections", label: "Elections", icon: <FaVoteYea />, key: "elections" },
   { section: "Learning" },
+  { to: "/dashboard/quiz", label: "Quiz", icon: <PenLine size="1em" />, key: "quiz" },
   { to: "/dashboard/past-questions", label: "Past questions", icon: <FileQuestion size="1em" />, key: "past-questions" },
   { to: "/dashboard/community", label: "Community", icon: <MessagesSquare size="1em" />, key: "community" },
   { section: "Services" },
@@ -228,7 +229,7 @@ export function StudentOverview() {
     Promise.all([
       studentApi("/student/complaints").catch(() => ({ data: [] })),
       api("/events").catch(() => ({ data: [] })),
-      studentApi("/student/event-registrations").catch(() => ({ data: [] })),
+      api("/student/event-registrations").catch(() => ({ data: [] })),
     ]).then(([c, e, r]) => {
       setData({ complaints: c.data || [], events: e.data || [], registrations: r.data || [] });
     }).finally(() => setLoading(false));
@@ -545,7 +546,7 @@ export function StudentComplaints() {
 
   const load = useCallback((quiet) => {
     if (quiet !== true) setLoading(true);
-    studentApi("/student/complaints")
+    api("/student/complaints")
       .then((x) => setItems(x.data || []))
       .catch(() => setItems([]))
       .finally(() => setLoading(false));
@@ -572,7 +573,7 @@ export function StudentComplaints() {
     }
     setSaving(true);
     try {
-      await studentApi("/complaints", { method: "POST", body: JSON.stringify(form) });
+      await api("/complaints", { method: "POST", body: JSON.stringify(form) });
       toast.success("Complaint submitted", "The executive team will review it.");
       setForm({ category: "Academic", message: "", departmentLevel: student?.departmentLevel || DEPARTMENT, website: "" });
       setModalOpen(false);

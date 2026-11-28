@@ -15,15 +15,17 @@ const officeText = (buffer) => {
   let total = 0;
   const parts = unzipSync(new Uint8Array(buffer), {
     filter: (file) => {
-      const wanted = /^(word\/(document|header\d*|footer\d*)\.xml|xl\/(sharedStrings|worksheets\/sheet\d+)\.xml)$/.test(file.name);
+      const wanted = /^(word\/(document|header\d*|footer\d*)\.xml|xl\/(sharedStrings|worksheets\/sheet\d+)\.xml|ppt\/(slides\/slide|notesSlides\/notesSlide)\d+\.xml)$/.test(file.name);
       if (wanted) total += file.originalSize;
       if (total > MAX_UNZIPPED) throw Object.assign(new Error('This file is too large to read.'), { status: 400 });
       return wanted;
     },
   });
-  return Object.values(parts).map((bytes) => strFromU8(bytes)
+  // Slides are put in order (slide2 before slide10).
+  const ordered = Object.keys(parts).sort((a, b) => a.localeCompare(b, 'en', { numeric: true })).map((name) => parts[name]);
+  return ordered.map((bytes) => strFromU8(bytes)
     // Paragraphs, rows and cells separate values; formatting runs inside a word do not.
-    .replace(/<\/(w:p|w:tc|si|c|row)>|<w:(tab|br)\/>/g, ' ')
+    .replace(/<\/(w:p|w:tc|a:p|si|c|row)>|<w:(tab|br)\/>/g, ' ')
     .replace(/<[^>]+>/g, '')).join(' ');
 };
 
@@ -33,6 +35,6 @@ export async function textFromFile(file, type) {
     const { text } = await extractText(pdf, { mergePages: true });
     return text;
   }
-  if (type?.ext === '.docx' || type?.ext === '.xlsx') return officeText(file.buffer);
+  if (['.docx', '.xlsx', '.pptx'].includes(type?.ext)) return officeText(file.buffer);
   return file.buffer.toString('utf8'); // CSV or plain text
 }

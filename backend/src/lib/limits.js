@@ -26,13 +26,13 @@ const limiter = (max, keyGenerator, message, extra = {}) => rateLimit({
 
 /** Every API request. */
 export const generalLimit = () => limiter(
-  (req) => (tokenOwner(req) ? 3000 : 6000),
+  (req) => (tokenOwner(req) ? 3000 : 30000),
   (req) => (tokenOwner(req) ? `user:${tokenOwner(req)}` : `ip:${req.ip}`),
   'Too many requests. Try again shortly.',
 );
 
 /** For forms: `max` for each person, and a high ceiling for the whole network address. */
-export const perPerson = (max, message = 'Too many attempts. Try again later.', ceiling = Math.max(300, max * 20)) => [
+export const perPerson = (max, message = 'Too many attempts. Try again later.', ceiling = Math.max(1500, max * 50)) => [
   limiter(ceiling, (req) => `ip:${req.ip}`, message),
   limiter(max, (req) => (tokenOwner(req) ? `user:${tokenOwner(req)}` : `who:${req.ip}|${emailOf(req)}`), message),
 ];

@@ -3,7 +3,8 @@ import { Router } from 'express';
 import { perPerson } from '../lib/limits.js';
 import { z } from 'zod';
 import { store } from '../store.js';
-import { auth, peekAdmin, readSession, studentAuth } from '../lib/session.js';
+import { auth, memberAuth, peekAdmin, readSession } from '../lib/session.js';
+import { memberRecordFor } from '../lib/memberRecord.js';
 import { handle, optionalPhone, phoneNumber, text, universityEmail, validate } from '../lib/validation.js';
 import { acceptUpload, commitUpload } from '../services/storage.js';
 import { notify } from '../services/notifications.js';
@@ -156,7 +157,7 @@ export default function contentRoutes() {
     const rsvps = (await store.all('eventRsvps')).filter((r) => r.eventId === event._id).sort(newest('rsvpedAt'));
     res.json({ data: { event, rsvps } });
   }));
-  router.get('/student/event-registrations', studentAuth, handle(async (req, res) => {
+  router.get('/student/event-registrations', memberAuth, handle(async (req, res) => {
     const data = (await store.all('eventRsvps')).filter((r) => r.studentRef === req.student._id || r.email === req.student.email).sort(newest('rsvpedAt'));
     res.json({ data });
   }));
@@ -227,7 +228,7 @@ export default function contentRoutes() {
       ? { studentName: 'Anonymous', studentId: '', studentRef: '', departmentLevel: '' }
       : {
         studentName: req.account.fullName || req.account.name, studentId: req.account.studentId || '',
-        studentRef: req.accountType === 'student' ? req.account._id : '', departmentLevel: req.body.departmentLevel || req.account.departmentLevel || '',
+        studentRef: req.accountType === 'student' ? req.account._id : (await memberRecordFor(req.account))._id, departmentLevel: req.body.departmentLevel || req.account.departmentLevel || '',
       };
     const data = await store.insert('complaints', {
       ...who, anonymous, category: req.body.category, message: req.body.message,
@@ -251,7 +252,7 @@ export default function contentRoutes() {
     }
     res.json({ data });
   }));
-  router.get('/student/complaints', studentAuth, handle(async (req, res) => {
+  router.get('/student/complaints', memberAuth, handle(async (req, res) => {
     const data = (await store.all('complaints')).filter((c) => c.studentRef === req.student._id).sort(newest('submittedAt'));
     res.json({ data: data.map(studentComplaint) });
   }));

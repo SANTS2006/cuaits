@@ -3,7 +3,38 @@ import { anyToken, clearSession, getToken } from "./session";
 export const API_URL = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? "http://localhost:5000/api/v1" : "/api/v1");
 const API_ORIGIN = API_URL.replace(/\/api\/v1\/?$/, "");
 
-const send = async (path, { token, headers, ...options }) => {
+/*
+ * Every submission carries a key. A double click shares the first request, and a retry after a lost
+ * connection reuses its key, so the server never pays, orders or uploads twice.
+ */
+const submissions = new Map();
+const REUSE_FOR = 10 * 60 * 1000;
+const newKey = () => (globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`);
+const describe = (body) => (body instanceof FormData
+  ? JSON.stringify([...body].map(([k, v]) => [k, typeof v === "string" ? v : [v.name, v.size, v.lastModified]]))
+  : String(body || ""));
+
+const send = (path, options) => {
+  if (options.method !== "POST" || path.startsWith("/auth/")) return request(path, options);
+  const signature = `${options.token || ""}|${path}|${describe(options.body)}`;
+  const held = submissions.get(signature);
+  if (held?.pending) return held.pending;
+  const key = held && Date.now() - held.at < REUSE_FOR ? held.key : newKey();
+  const entry = { key, at: Date.now() };
+  entry.pending = request(path, { ...options, headers: { ...options.headers, "Idempotency-Key": key } }).then(
+    (data) => { submissions.delete(signature); return data; },
+    (error) => {
+      // Without a clear answer, the same key is kept for the retry.
+      if (!error.status || error.status >= 500 || error.data?.code === "in-progress") entry.pending = null;
+      else submissions.delete(signature);
+      throw error;
+    },
+  );
+  submissions.set(signature, entry);
+  return entry.pending;
+};
+
+const request = async (path, { token, headers, ...options }) => {
   let response;
   try {
     response = await fetch(`${API_URL}${path}`, {

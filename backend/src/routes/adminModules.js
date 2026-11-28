@@ -194,10 +194,13 @@ export default function adminModuleRoutes({ studentView }) {
   }));
   // Same-origin copy of a stored picture, so signed-in users can download a filled form or card.
   router.get('/media-file', handle(async (req, res) => {
-    if (!(await readSession(req))) return res.status(401).json({ message: 'Authentication required.' });
+    const session = await readSession(req);
+    if (!session) return res.status(401).json({ message: 'Authentication required.' });
     const path = String(req.query.path || '');
     const match = /^\/uploads\/(?:templates|members|profiles)\/[\w-]+\.(jpg|png|webp|gif)$/.exec(path);
     if (!match) return notFound(res);
+    // A member's photo and signature are theirs: other students are told the file does not exist.
+    if (session.type !== 'admin' && !path.startsWith('/uploads/templates/') && !JSON.stringify(session.account).includes(JSON.stringify(path))) return notFound(res);
     const contents = await readStoredFile(path);
     res.set({ 'Content-Type': `image/${match[1] === 'jpg' ? 'jpeg' : match[1]}`, 'X-Content-Type-Options': 'nosniff' });
     return res.send(contents);

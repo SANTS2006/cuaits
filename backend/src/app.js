@@ -16,6 +16,8 @@ import publishingRoutes from './routes/publishing.js';
 import learningRoutes from './routes/learning.js';
 import communityRoutes from './routes/community.js';
 import donationRoutes from './routes/donations.js';
+import quizRoutes from './routes/quizzes.js';
+import { idempotency } from './lib/idempotency.js';
 import auditRoutes, { auditTrail } from './services/audit.js';
 import authRoutes from './routes/auth.js';
 import contentRoutes from './routes/content.js';
@@ -76,6 +78,8 @@ app.use('/api', auditTrail);
 // The webhook needs the raw body, so it is registered before the JSON parser.
 app.post('/api/v1/webhooks/monime', express.raw({ type: '*/*', limit: '200kb' }), handleMonimeWebhook);
 app.use(express.json({ limit: '200kb' }));
+// A repeated submission is answered once.
+app.use('/api', idempotency);
 app.use('/api', (req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 
 // Private records are only reachable through their authenticated download route.
@@ -97,6 +101,7 @@ app.use('/api/v1', publishingRoutes());
 app.use('/api/v1', learningRoutes());
 app.use('/api/v1', communityRoutes());
 app.use('/api/v1', donationRoutes());
+app.use('/api/v1', quizRoutes());
 app.use('/api/v1/auth', authRoutes({ studentView, notify }));
 app.use('/api/v1/notifications', notificationRoutes());
 app.use('/api/v1', contentRoutes());

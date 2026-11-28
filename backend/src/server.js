@@ -30,6 +30,9 @@ const remind = () => sendDonationReminders().catch((error) => console.error('Don
 setTimeout(remind, 60 * 1000).unref();
 setInterval(remind, 6 * 60 * 60 * 1000).unref();
 
+// Remembered submissions are only needed for a day.
+setInterval(() => store.removeOlderThan('idempotency', new Date(Date.now() - 24 * 60 * 60 * 1000)).catch((error) => console.error('Old request keys were not cleared:', error.message)), 60 * 60 * 1000).unref();
+
 // Catches payments whose webhook or return redirect never arrived.
 setInterval(() => reconcilePendingPayments().catch((error) => console.error('Payment check failed:', error.message)), 5 * 60 * 1000).unref();
 

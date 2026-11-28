@@ -1,5 +1,5 @@
 import { useLiveRefresh } from "../lib/live";
-import { FileQuestion, HeartHandshake, LayoutTemplate, MessagesSquare, Newspaper } from "lucide-react";
+import { FileQuestion, HeartHandshake, LayoutTemplate, MessagesSquare, Newspaper, PenLine } from "lucide-react";
 import { WebsiteLink } from "../components/ConsoleParts";
 import { RefundDialog } from "../components/RefundDialog";
 import { isDrawnSignature } from "../lib/constants";
@@ -438,6 +438,10 @@ const sidebarNav = [
   { section: "Main" },
   { to: "/admin", label: "Dashboard", icon: <FaHome />, key: "dashboard", end: true },
   { to: "/admin/notifications", label: "Notifications", icon: <FaBell />, key: "notifications", badgeFrom: "notifications" },
+  { section: "As a student" },
+  { to: "/admin/quiz", label: "Quiz", icon: <PenLine size="1em" />, key: "quiz" },
+  { to: "/admin/my-events", label: "My events", icon: <FaCalendarAlt />, key: "my-events" },
+  { to: "/admin/my-complaints", label: "My complaints", icon: <FaExclamationTriangle />, key: "my-complaints" },
   { to: "/admin/membership", label: "My membership", icon: <FaIdCard />, key: "my-membership" },
   { section: "Content" },
   { to: "/admin/announcements", label: "Announcements", icon: <FaBullhorn />, key: "announcements" },

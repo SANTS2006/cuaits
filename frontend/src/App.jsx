@@ -2,6 +2,7 @@ import { usePushSync } from "./lib/push";
 import AdminDonations from "./routes/AdminDonations";
 import { AdminBlog, AdminBlogEditor, AdminPageBuilder } from "./routes/AdminPublishing";
 import { AdminPastQuestions, StudentPastQuestions } from "./routes/PastQuestions";
+import { QuizDetail, QuizHome } from "./routes/Quiz";
 import Community from "./routes/Community";
 import { BlogArticle, BlogList } from "./routes/Blog";
 import { DonatePage, DonationThanks } from "./routes/Donate";
@@ -98,6 +99,10 @@ function App() {
         <Route path="past-questions" element={<AdminPastQuestions />} />
         <Route path="community" element={<Community />} />
         <Route path="membership" element={<StudentMembership />} />
+        <Route path="quiz" element={<QuizHome />} />
+        <Route path="quiz/:id" element={<QuizDetail />} />
+        <Route path="my-events" element={<StudentEvents />} />
+        <Route path="my-complaints" element={<StudentComplaints />} />
         <Route path="elections" element={<AdminElections />} />
         <Route path="elections/:id" element={<AdminElectionDetail />} />
         <Route path="notifications" element={<NotificationsPage />} />
@@ -115,6 +120,8 @@ function App() {
         <Route path="events" element={<StudentEvents />} />
         <Route path="past-questions" element={<StudentPastQuestions />} />
         <Route path="community" element={<Community />} />
+        <Route path="quiz" element={<QuizHome />} />
+        <Route path="quiz/:id" element={<QuizDetail />} />
         <Route path="elections" element={<StudentElections />} />
         <Route path="membership" element={<StudentMembership />} />
         <Route path="complaints" element={<StudentComplaints />} />

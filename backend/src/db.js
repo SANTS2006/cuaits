@@ -10,7 +10,7 @@ export const collections = [
   'admins', 'students', 'announcements', 'events', 'leadership', 'complaints', 'contactMessages',
   'memberships', 'subscribers', 'galleryImages', 'eventRsvps', 'products', 'orders', 'formFees',
   'verifiedStudents', 'emailCodes', 'passwordResets', 'notifications', 'contributions', 'records',
-  'formDefinitions', 'siteSettings', 'auditLogs', 'elections', 'votes', 'programs', 'emailChanges', 'payouts', 'payoutAccounts', 'blogs', 'pageContent', 'courses', 'pastPapers', 'communityRoom', 'communityKeys', 'communityMessages', 'communityFiles', 'communityBans', 'donations', 'pushSubscriptions', 'pushKeys',
+  'formDefinitions', 'siteSettings', 'auditLogs', 'elections', 'votes', 'programs', 'emailChanges', 'payouts', 'payoutAccounts', 'blogs', 'pageContent', 'courses', 'pastPapers', 'communityRoom', 'communityKeys', 'communityMessages', 'communityFiles', 'communityBans', 'donations', 'pushSubscriptions', 'pushKeys', 'quizzes', 'idempotency',
 ];
 
 /** Unique JSON fields per collection (case-insensitive; blank values are ignored). */
@@ -26,6 +26,7 @@ const uniqueFields = {
   verifiedStudents: ['email'],
   subscribers: ['email'],
   programs: ['name', 'key'],
+  idempotency: ['key'],
   courses: ['key'], // one course name for each program, semester, level and exam type
   votes: ['voterKey', 'accountKey'], // one vote per email, and per account, in each election
 };
@@ -45,7 +46,7 @@ export const getPool = () => {
   const url = new URL(process.env.DATABASE_URL);
   // Always verify the server certificate on hosted databases.
   if (url.searchParams.has('sslmode')) url.searchParams.set('sslmode', 'verify-full');
-  pool = new pg.Pool({ connectionString: url.toString(), max: Number(process.env.DB_POOL_MAX) || 20, idleTimeoutMillis: 30000, connectionTimeoutMillis: 20000 });
+  pool = new pg.Pool({ connectionString: url.toString(), max: Number(process.env.DB_POOL_MAX) || 20, idleTimeoutMillis: 30000, connectionTimeoutMillis: Number(process.env.DB_WAIT_MS) || 45000 });
   pool.on('error', (error) => console.error('Idle database connection error:', error.message));
   return pool;
 };
@@ -66,6 +67,9 @@ export const ensureSchema = () => {
           ON ${tableName(name)} (lower(data->>'${field}')) WHERE coalesce(data->>'${field}', '') <> ''`);
       }
     }
+    // Each person's quizzes are listed and counted without reading anyone else's.
+    statements.push(`CREATE INDEX IF NOT EXISTS "cuaits_quizzes_owner_idx" ON ${tableName('quizzes')} ((data->>'ownerId'), created_at DESC)`);
+    statements.push(`CREATE INDEX IF NOT EXISTS "cuaits_quizzes_created_idx" ON ${tableName('quizzes')} (created_at DESC)`);
     statements.push(`CREATE INDEX IF NOT EXISTS "cuaits_auditlogs_created_idx" ON ${tableName('auditLogs')} (created_at DESC)`);
     // Paged lists are read newest first, so they need an index on the creation time.
     for (const name of ['communityMessages', 'notifications']) {
