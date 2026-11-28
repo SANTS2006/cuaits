@@ -1,3 +1,4 @@
+import { StudentSummary } from "../components/DashboardSummary";
 import { LevelField, levelName } from "../components/StudyFields";
 import { useLiveRefresh } from "../lib/live";
 import { FileQuestion, MessagesSquare, PenLine } from "lucide-react";
@@ -373,6 +374,8 @@ export function StudentOverview() {
           ))}
         </div>
       )}
+
+      <StudentSummary />
 
       <div className="row g-3">
         <div className="col-lg-6">

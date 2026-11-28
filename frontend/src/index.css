@@ -220,3 +220,26 @@ html, body, #root {
 .quiz-price { display: flex; gap: .75rem; align-items: flex-end; flex-wrap: wrap; }
 .quiz-price > div { flex: 1; min-width: 200px; }
 .quiz-fee { font-size: 2rem; font-weight: 800; margin: .25rem 0 .75rem; }
+
+/* ---------- Dashboard summaries ---------- */
+.summary-block { display: flex; flex-direction: column; gap: 14px; margin-bottom: 8px; }
+.summary-heading h2 { margin: 0; }
+.summary-heading p { margin: 2px 0 0; }
+.summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 12px; }
+.summary-tile { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; color: inherit; text-decoration: none; min-width: 0; }
+.summary-tile:hover { border-color: var(--primary-500); }
+.summary-icon { display: grid; place-items: center; width: 42px; height: 42px; flex-shrink: 0; border-radius: 12px; background: rgba(91, 66, 190, .14); color: var(--primary-500); }
+.summary-text { display: flex; flex-direction: column; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.summary-text small { color: var(--text-muted); font-weight: 600; }
+.summary-text strong { font-size: 1.25rem; line-height: 1.3; }
+.summary-text em { font-style: normal; font-size: .8rem; color: var(--text-muted); }
+.summary-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 12px; }
+.summary-panel { min-width: 0; }
+.summary-empty { margin: 0; }
+.summary-list { list-style: none; margin: 0; padding: 0; }
+.summary-list li > a, .summary-list li > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); color: inherit; text-decoration: none; }
+.summary-list li:first-child > a, .summary-list li:first-child > div { border-top: 0; }
+.summary-list span:first-child { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.summary-list small { color: var(--text-muted); }
+.summary-end { flex-shrink: 0; font-weight: 700; }
+.summary-panel .summary-list, .summary-panel .summary-empty { padding: 0 20px 10px; }

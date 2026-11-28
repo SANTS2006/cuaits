@@ -102,6 +102,27 @@ export const store = {
     );
     return rows[0];
   },
+  /** Quiz totals for one owner, or for everyone. Only numbers are read, never anyone's questions. */
+  async quizStats(ownerId, since) {
+    const kept = "coalesce(data->>'deleted', '') <> 'true'";
+    const marked = `${kept} AND data->>'status' = 'marked'`;
+    const score = "(data->'result'->>'percent')::numeric";
+    const { rows } = await query(
+      `SELECT count(*) FILTER (WHERE ${kept})::int AS total,
+              count(*) FILTER (WHERE ${marked})::int AS marked,
+              round(avg(${score}) FILTER (WHERE ${marked}))::int AS average,
+              max(${score}) FILTER (WHERE ${marked})::int AS best,
+              count(*) FILTER (WHERE created_at >= $1)::int AS recent
+         FROM ${tableName('quizzes')}${ownerId ? " WHERE data->>'ownerId' = $2" : ''}`,
+      ownerId ? [since, String(ownerId)] : [since],
+    );
+    return rows[0];
+  },
+  /** How many records have at least one report. */
+  async countReported(collection) {
+    const { rows } = await query(`SELECT count(*)::int AS total FROM ${tableName(collection)} WHERE jsonb_array_length(coalesce(data->'reports', '[]'::jsonb)) > 0 AND coalesce(data->>'deleted', '') <> 'true'`);
+    return rows[0].total;
+  },
   /** How many records were made since a time, by one owner or (with no owner) by everyone. */
   async countSince(collection, ownerId, since) {
     const { rows } = await query(

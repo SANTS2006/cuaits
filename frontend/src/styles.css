@@ -313,10 +313,10 @@ a, a:hover, a:focus, a:active, .btn-link:hover, .dash-view-all:hover, .login-for
 .site-header .notif-count { position: absolute; top: -5px; right: -5px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 99px; display: grid; place-items: center; background: #e5484d; color: #fff; font-size: 0.66rem; font-weight: 800; }
 .site-drawer-head .icon-btn { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text-primary); cursor: pointer; }
 
-/* Layout width: pages and console content use 90% of the width, with small padding. */
-.container { width: 90%; max-width: none; padding-left: 0.75rem; padding-right: 0.75rem; }
+/* Layout width: pages and console content use 95% of the width, with small padding. */
+.container { width: 95%; max-width: none; padding-left: 0.75rem; padding-right: 0.75rem; }
 .container .container { width: 100%; padding-left: 0; padding-right: 0; }
-.admin-v2-content { width: 90%; max-width: none; margin: 0 auto; padding: 1rem 0.75rem; }
+.admin-v2-content { width: 95%; max-width: none; margin: 0 auto; padding: 1rem 0.75rem; }
 @media (max-width: 991px) { .container, .admin-v2-content { width: 100%; padding-left: 0.85rem; padding-right: 0.85rem; } }
 
 .ui-password { position: relative; display: block; }
@@ -400,8 +400,8 @@ form [aria-invalid="true"] { border-color: #d92d20 !important; outline-color: #d
 .ballot-card small { color: var(--text-secondary); }
 .ballot-card input { justify-self: center; width: 22px; height: 22px; }
 
-/* The signed-in system (dashboards and voting) uses 90% of the width. */
-@media (min-width: 992px) { .vote-page > .container { width: 90%; } }
+/* The signed-in system (dashboards and voting) uses 95% of the width. */
+@media (min-width: 992px) { .vote-page > .container { width: 95%; } }
 
 /* Light mode: black, high-contrast text. */
 :root:not([data-theme="dark"]) {
@@ -437,7 +437,7 @@ input[type="file"]::file-selector-button {
   background: var(--surface-muted); color: var(--text-primary) !important; font-weight: 600; cursor: pointer;
 }
 
-/* ---------- Public and long-form pages also use the full 90% ---------- */
+/* ---------- Public and long-form pages also use the full 95% ---------- */
 .legal-body, .vote-page > .container { max-width: none; }
 
 /* ---------- Modern form controls ---------- */
@@ -824,7 +824,7 @@ input::-webkit-calendar-picker-indicator { width: 20px; height: 20px; opacity: 1
 .article-card p { margin: 0; color: var(--text-secondary); }
 .article-card :is(small, span) { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 0.82rem; }
 .article-page { padding: calc(var(--header-h) + 24px) 0 48px; }
-.article-body { max-width: 900px; margin: 0 auto; }
+.article-body { max-width: none; margin: 0 auto; }
 .article-body > h1 { font-weight: 800; overflow-wrap: anywhere; }
 .article-meta { display: flex; gap: 18px; flex-wrap: wrap; color: var(--text-secondary); }
 .article-meta span { display: inline-flex; align-items: center; gap: 6px; }

@@ -1,3 +1,4 @@
+import { AdminSummary, StudentSummary } from "../components/DashboardSummary";
 import { useLiveRefresh } from "../lib/live";
 import { FileQuestion, HeartHandshake, LayoutTemplate, MessagesSquare, Newspaper, PenLine } from "lucide-react";
 import { WebsiteLink } from "../components/ConsoleParts";
@@ -296,6 +297,9 @@ export function AdminDashboard() {
           ))}
         </div>
       )}
+
+      <AdminSummary />
+      <StudentSummary executive />
 
       {/* ── bottom row: recent activity + overview chart ── */}
       <div className="row g-3">

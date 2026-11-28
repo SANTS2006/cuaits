@@ -53,6 +53,15 @@ const voterView = (election, votes, student) => {
 // Drafts (never opened) are hidden from students.
 const published = (election) => Boolean(election.openedAt);
 
+export const openElectionCount = async () => (await store.all('elections')).filter((e) => published(e) && isOpen(e)).length;
+/** For a dashboard: how many elections are open, and how many this person has not voted in. */
+export async function electionSummaryFor(account) {
+  const open = (await store.all('elections')).filter((e) => published(e) && isOpen(e));
+  const votes = open.length ? await store.all('votes') : [];
+  const waiting = open.filter((e) => !voterView(e, votes.filter((v) => v.electionId === e._id), account).hasVoted).length;
+  return { open: open.length, waiting };
+}
+
 const closing = z.union([z.literal(''), z.iso.datetime({ offset: true, error: 'Choose a valid closing date and time.' })]).optional();
 const electionShape = z.object({
   title: text(160), department: text(120), description: z.string().trim().max(1000).optional(),
