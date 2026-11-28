@@ -1,3 +1,4 @@
+import { useLiveRefresh } from "../lib/live";
 /** Past questions: executives upload them; active members browse and download. */
 import { useCallback, useEffect, useState } from "react";
 import { Download, FileImage, FileText, Trash2, Upload } from "lucide-react";
@@ -22,6 +23,7 @@ const usePapers = () => {
   const [papers, setPapers] = useState(null);
   const load = useCallback(() => api("/past-papers").then((x) => setPapers(x.data)).catch((err) => { toast.error(err.message); setPapers([]); }), [toast]);
   useEffect(() => { load(); }, [load]);
+  useLiveRefresh(load);
   return { papers, load };
 };
 

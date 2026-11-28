@@ -1,3 +1,5 @@
+import BrandName from "./BrandName";
+import { disablePush } from "../lib/push";
 import { Globe } from "lucide-react";
 /** Pieces shared by the student and executive areas. */
 import { useCallback, useState } from "react";
@@ -22,7 +24,7 @@ export function SidebarBrand({ to }) {
   return (
     <Link to={to} className="console-brand">
       <img src={logo} alt="" width={40} height={40} />
-      <strong>CUAITS</strong>
+      <BrandName />
     </Link>
   );
 }
@@ -58,6 +60,8 @@ export function useLogout() {
   const [signingOut, setSigningOut] = useState(false);
   const logout = useCallback(() => {
     setSigningOut(true);
+    // Stops this device receiving this account's notifications, while the session still exists.
+    disablePush().catch(() => {});
     post("/auth/signout").catch(() => {});
     setTimeout(() => {
       navigate("/", { replace: true });

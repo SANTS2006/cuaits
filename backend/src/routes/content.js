@@ -205,6 +205,7 @@ export default function contentRoutes() {
     sort: (a, b) => a.name.localeCompare(b.name),
     fileField: 'image',
     filter: async (req, data) => ((await peekAdmin(req)) ? data : data.filter((p) => p.availability !== 'hidden')),
+    onCreate: (p) => (p.availability === 'hidden' ? null : notify({ audience: 'students', type: 'shop', title: `New in the shop: ${p.name}`, body: `SLE ${Number(p.price).toLocaleString('en-US')}`, href: '/shop', refId: p._id })),
   });
 
   /* ---------- Complaints: `response` is visible to the student, `adminNotes` never is ---------- */

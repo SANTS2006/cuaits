@@ -1,3 +1,4 @@
+import PushToggle from "./PushToggle";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { FaBell } from "../lib/icons";
@@ -52,6 +53,7 @@ export function NotificationBell() {
               ))}
             </div>
           )}
+          <PushToggle compact />
           <Link className="notif-all" to={notificationsPath()} onClick={() => setOpen(false)}>View all notifications</Link>
         </div>
       )}

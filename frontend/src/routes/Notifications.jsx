@@ -1,3 +1,4 @@
+import PushToggle from "../components/PushToggle";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { FaArrowLeft, FaArrowRight, FaBell } from "../lib/icons";
@@ -15,6 +16,7 @@ export function NotificationsPage() {
   return (
     <div>
       <PageHeader eyebrow="UPDATES" title="Notifications" description="Everything that has happened, updated live." action={unread > 0 ? <Button variant="outline" onClick={markAllRead}>Mark all read</Button> : null} />
+      <PushToggle />
       <div className="chip-row">
         {["all", "unread"].map((key) => (
           <button key={key} type="button" className={`chip ${filter === key ? "is-active" : ""}`} onClick={() => setFilter(key)}>

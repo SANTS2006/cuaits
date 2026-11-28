@@ -10,7 +10,7 @@ export const collections = [
   'admins', 'students', 'announcements', 'events', 'leadership', 'complaints', 'contactMessages',
   'memberships', 'subscribers', 'galleryImages', 'eventRsvps', 'products', 'orders', 'formFees',
   'verifiedStudents', 'emailCodes', 'passwordResets', 'notifications', 'contributions', 'records',
-  'formDefinitions', 'siteSettings', 'auditLogs', 'elections', 'votes', 'programs', 'emailChanges', 'payouts', 'payoutAccounts', 'blogs', 'pageContent', 'courses', 'pastPapers', 'communityRoom', 'communityKeys', 'communityMessages', 'communityFiles', 'communityBans', 'donations',
+  'formDefinitions', 'siteSettings', 'auditLogs', 'elections', 'votes', 'programs', 'emailChanges', 'payouts', 'payoutAccounts', 'blogs', 'pageContent', 'courses', 'pastPapers', 'communityRoom', 'communityKeys', 'communityMessages', 'communityFiles', 'communityBans', 'donations', 'pushSubscriptions', 'pushKeys',
 ];
 
 /** Unique JSON fields per collection (case-insensitive; blank values are ignored). */
@@ -19,6 +19,8 @@ const uniqueFields = {
   students: ['email', 'studentId', 'memberNumber', 'formNumber'],
   payouts: ['requestId'],
   communityRoom: ['name'],
+  pushKeys: ['name'],
+  pushSubscriptions: ['endpointHash'],
   communityKeys: ['userId'],
   pageContent: ['page'],
   verifiedStudents: ['email'],
@@ -64,6 +66,10 @@ export const ensureSchema = () => {
       }
     }
     statements.push(`CREATE INDEX IF NOT EXISTS "cuaits_auditlogs_created_idx" ON ${tableName('auditLogs')} (created_at DESC)`);
+    // Paged lists are read newest first, so they need an index on the creation time.
+    for (const name of ['communityMessages', 'notifications']) {
+      statements.push(`CREATE INDEX IF NOT EXISTS "cuaits_${name.toLowerCase()}_createdat_idx" ON ${tableName(name)} ((data->>'createdAt'))`);
+    }
     // The database itself refuses any account email outside the university domain.
     for (const name of ['admins', 'students', 'verifiedStudents', 'emailCodes', 'subscribers']) {
       const constraint = `"cuaits_${name.toLowerCase()}_email_domain"`;

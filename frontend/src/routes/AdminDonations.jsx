@@ -1,3 +1,4 @@
+import { useLiveRefresh } from "../lib/live";
 /** Every donation, who gave it, refunds, withdrawals and a running account of donation funds. */
 import { useCallback, useEffect, useState } from "react";
 import { ArrowDownToLine, Eye, EyeOff, HandCoins, Heart, RefreshCw, Undo2, Wallet } from "lucide-react";
@@ -35,6 +36,7 @@ export default function AdminDonations() {
     .then(([d, p]) => { setData(d); setFunds(p); })
     .catch((err) => { toast.error(err.message); setData((x) => x || { data: [], ledger: [], withdrawals: [], totals: {} }); }), [toast]);
   useEffect(() => { load(); }, [load]);
+  useLiveRefresh(load);
   if (!data) return <PageLoader label="Loading donations…" />;
   const { totals } = data;
 

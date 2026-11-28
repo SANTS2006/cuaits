@@ -1,3 +1,4 @@
+import { useLiveRefresh } from "../lib/live";
 /** Blog articles and the website page builder. */
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -20,6 +21,7 @@ export function AdminBlog() {
   const [items, setItems] = useState(null);
   const load = useCallback(() => api("/blogs").then((x) => setItems(x.data)).catch((err) => { toast.error(err.message); setItems([]); }), [toast]);
   useEffect(() => { load(); }, [load]);
+  useLiveRefresh(load);
   const remove = async (row) => {
     if (!(await confirm({ title: "Delete article?", message: `"${row.title}" will be permanently deleted.` }))) return;
     await api(`/blogs/${row._id}`, { method: "DELETE" }).catch((err) => toast.error(err.message));

@@ -1,3 +1,4 @@
+import { usePushSync } from "./lib/push";
 import AdminDonations from "./routes/AdminDonations";
 import { AdminBlog, AdminBlogEditor, AdminPageBuilder } from "./routes/AdminPublishing";
 import { AdminPastQuestions, StudentPastQuestions } from "./routes/PastQuestions";
@@ -56,6 +57,7 @@ function PublicLayout() {
 
 function App() {
   useVisitLog();
+  usePushSync();
   useFormValidation();
   return <Routes>
     <Route path="login" element={<Login />} />

@@ -108,6 +108,9 @@ async function markRefunded(collection, record, by, note = '') {
   // Stock returns to the shop, and a refunded recurring donation stops its reminders.
   if (collection === 'orders') await releaseStock(done);
   if (collection === 'donations') await store.update(collection, done._id, { recurringStopped: true });
+  const amount = `SLE ${Number(done.amount).toLocaleString('en-US')}`;
+  await notify({ audience: 'admins', type: 'payment', title: 'Refund completed', body: `${amount} was refunded to ${done.studentName || done.customerName || 'a customer'} by ${by}.`, href: '/admin/payments', refId: done._id });
+  if (done.studentRef) await notify({ audience: 'selected', recipients: [done.studentRef], type: 'payment', title: 'Refund completed', body: `${amount} has been refunded to you.`, href: '/dashboard', refId: done._id });
   const to = done.studentEmail || done.customerEmail;
   if (to) {
     sendEmail({ to, subject: `CUAITS refund ${done.receipt || ''}`.trim(), paragraphs: [`Hello ${done.studentName || done.customerName || ''},`, `Your payment of SLE ${Number(done.amount).toLocaleString('en-US')} has been refunded.`] })

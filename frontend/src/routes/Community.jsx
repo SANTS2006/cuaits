@@ -65,25 +65,48 @@ function Chat({ me, roomKey, banned, reload }) {
     return { ...m, body: cache.current.get(m._id) };
   })), [roomKey]);
 
-  const older = useRef([]);
+  const newest = useRef("");
+  /** Adds or refreshes messages, keeping them in time order without repeats. */
+  const merge = useCallback((list) => {
+    setMessages((current) => {
+      const byId = new Map([...(current || []), ...list].map((m) => [m._id, m]));
+      const next = [...byId.values()].sort((x, y) => x.createdAt.localeCompare(y.createdAt));
+      newest.current = next.at(-1)?.createdAt || "";
+      return next;
+    });
+  }, []);
+
+  /** The latest page. Anything in its time range that is no longer there has been deleted. */
   const load = useCallback(async () => {
     try {
       const page = await api("/community/messages");
       const latest = await decrypt(page.data);
-      const ids = new Set(latest.map((m) => m._id));
-      // Earlier pages stay on screen while new messages arrive.
-      older.current = older.current.filter((m) => !ids.has(m._id) && (!latest[0] || m.createdAt < latest[0].createdAt));
-      setMessages([...older.current, ...latest]);
-      if (!older.current.length) setMore(page.more);
+      setMessages((current) => {
+        if (!current) setMore(page.more);
+        const earlier = (current || []).filter((m) => latest[0] && m.createdAt < latest[0].createdAt);
+        const next = [...earlier, ...latest];
+        newest.current = next.at(-1)?.createdAt || "";
+        return next;
+      });
     } catch (err) { toast.error(err.message); setMessages((m) => m || []); }
   }, [decrypt, toast]);
+
+  /** Only the messages that arrived since the last one on screen. */
+  const loadNew = useCallback(async () => {
+    if (!newest.current) return load();
+    try {
+      const page = await api(`/community/messages?after=${encodeURIComponent(newest.current)}`);
+      if (page.more) return load();
+      if (page.data.length) merge(await decrypt(page.data));
+    } catch (err) { toast.error(err.message); }
+    return undefined;
+  }, [decrypt, load, merge, toast]);
 
   const loadOlder = async () => {
     const page = await api(`/community/messages?before=${encodeURIComponent(messages[0].createdAt)}`);
     const list = await decrypt(page.data);
-    older.current = [...list, ...older.current];
     stick.current = false;
-    setMessages((m) => [...list, ...m]);
+    merge(list);
     setMore(page.more);
   };
 
@@ -98,18 +121,23 @@ function Chat({ me, roomKey, banned, reload }) {
           if ([401, 403].includes(response.status)) return;
           const reader = response.body.getReader();
           const decoder = new TextDecoder();
+          loadNew(); // Anything sent while disconnected.
           for (;;) {
             const { value, done } = await reader.read();
             if (done) break;
-            if (decoder.decode(value).includes("data: changed")) { load(); reload(); }
+            for (const [, event, id] of decoder.decode(value, { stream: true }).matchAll(/data: (message|keys|deleted)(?::([\w-]+))?/g)) {
+              if (event === "message") loadNew();
+              else if (event === "deleted") setMessages((list) => (list || []).filter((m) => m._id !== id));
+              else reload();
+            }
           }
         } catch { if (controller.signal.aborted) return; }
         await new Promise((resolve) => setTimeout(resolve, 3000));
       }
     })();
-    const poll = setInterval(() => { if (document.visibilityState === "visible") { load(); reload(); } }, 30000);
+    const poll = setInterval(() => { if (document.visibilityState === "visible") { load(); reload(); } }, 60000);
     return () => { controller.abort(); clearInterval(poll); };
-  }, [load, reload]);
+  }, [load, loadNew, reload]);
 
   useEffect(() => { if (stick.current && listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight; }, [messages]);
 
@@ -131,7 +159,7 @@ function Chat({ me, roomKey, banned, reload }) {
       stick.current = true;
       setDraft("");
       setFile(null);
-      load();
+      loadNew();
     } catch (err) {
       toast.error(err.message);
     } finally {

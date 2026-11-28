@@ -1,3 +1,4 @@
+import { useLiveRefresh } from "../lib/live";
 import { getUser } from "../lib/session";
 import { FileDrop } from "../components/FileDrop";
 import { FaEdit } from "../lib/icons";
@@ -28,6 +29,7 @@ function useData(path) {
     .then((payload) => setState({ loading: false, payload, error: "" }))
     .catch((err) => setState({ loading: false, payload: null, error: err.message })), [path]);
   useEffect(() => { load(); }, [load]);
+  useLiveRefresh(load);
   return { ...state, data: state.payload?.data, load };
 }
 

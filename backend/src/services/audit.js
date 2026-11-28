@@ -125,7 +125,7 @@ export function auditTrail(req, res, next) {
       await store.insert('auditLogs', {
         ...actor, category, action: category === 'visit' ? `Visited ${String(body.path || '/').slice(0, 200)}` : action,
         method, path, status: res.statusCode, outcome: res.statusCode < 400 ? 'success' : 'failed', ip, userAgent, changes,
-        details: category === 'visit' || /\/vote$/i.test(path) || path.startsWith('/community') ? {} : sanitize(body),
+        details: category === 'visit' || /\/vote$/i.test(path) || path.startsWith('/community') || path.startsWith('/notifications/push') ? {} : sanitize(body),
         file: req.file ? { name: String(req.file.originalname).slice(0, 160), size: req.file.size, type: req.file.mimetype } : null,
       });
     } catch (error) {

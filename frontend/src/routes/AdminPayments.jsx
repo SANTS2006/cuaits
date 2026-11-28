@@ -1,3 +1,4 @@
+import { useLiveRefresh } from "../lib/live";
 import { RefundDialog } from "../components/RefundDialog";
 /** Payments and funds: every transaction through Monime, and withdrawals to mobile money. */
 import { useCallback, useEffect, useState } from "react";
@@ -82,6 +83,7 @@ export default function AdminPayments() {
 
   const load = useCallback(() => api("/payments").then(setData).catch((err) => setError(err.message)), []);
   useEffect(() => { load(); }, [load]);
+  useLiveRefresh(load);
 
   if (error && !data) return <EmptyState title="Payments could not be loaded" description={error} />;
   if (!data) return <PageLoader label="Loading payments…" />;

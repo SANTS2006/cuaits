@@ -1,3 +1,4 @@
+import { useLiveRefresh } from "../lib/live";
 import { FileQuestion, HeartHandshake, LayoutTemplate, MessagesSquare, Newspaper } from "lucide-react";
 import { WebsiteLink } from "../components/ConsoleParts";
 import { RefundDialog } from "../components/RefundDialog";
@@ -1102,8 +1103,8 @@ export function AdminOrders() {
   const [refunding, setRefunding] = useState(null);
   const [confirmRow, setConfirmRow] = useState(null);
 
-  const load = useCallback(() => {
-    setLoading(true);
+  const load = useCallback((quiet) => {
+    if (quiet !== true) setLoading(true);
     api("/orders")
       .then((x) => setItems(x.data || []))
       .catch(() => setItems([]))
@@ -1111,6 +1112,7 @@ export function AdminOrders() {
   }, []);
 
   useEffect(load, [load]);
+  useLiveRefresh(load);
   const shown = useMemo(() => (status === "all" ? items : items.filter((r) => r.status === status)), [items, status]);
   const counts = useMemo(() => ({
     all: items.length,
@@ -1219,8 +1221,8 @@ export function AdminFormFees() {
   const [refunding, setRefunding] = useState(null);
   const [confirmRow, setConfirmRow] = useState(null);
 
-  const load = useCallback(() => {
-    setLoading(true);
+  const load = useCallback((quiet) => {
+    if (quiet !== true) setLoading(true);
     api("/form-fees")
       .then((x) => setItems(x.data || []))
       .catch(() => setItems([]))
@@ -1228,6 +1230,7 @@ export function AdminFormFees() {
   }, []);
 
   useEffect(load, [load]);
+  useLiveRefresh(load);
   const shown = useMemo(() => (status === "all" ? items : items.filter((r) => r.status === status)), [items, status]);
   const counts = useMemo(() => ({
     all: items.length,
@@ -1325,8 +1328,8 @@ export function AdminIdCards() {
   const [membershipForm, setMembershipForm] = useState(null);
   useEffect(() => { api("/forms/membership").then((x) => setMembershipForm(x.data)).catch(() => {}); }, []);
 
-  const load = useCallback(() => {
-    setLoading(true);
+  const load = useCallback((quiet) => {
+    if (quiet !== true) setLoading(true);
     api("/members")
       .then((x) => setItems(x.data || []))
       .catch(() => setItems([]))
@@ -1334,6 +1337,7 @@ export function AdminIdCards() {
   }, []);
 
   useEffect(load, [load]);
+  useLiveRefresh(load);
 
   const filtered = useMemo(() => (status === "all" ? items : items.filter((row) => idCardStage(row) === status)), [items, status]);
   const counts = useMemo(() => ({
@@ -1517,8 +1521,8 @@ function AdminInboxV2({ endpoint, config }) {
   const [reply, setReply] = useState({ id: null, text: "" });
   const toast = useToast();
 
-  const load = useCallback(() => {
-    setLoading(true);
+  const load = useCallback((quiet) => {
+    if (quiet !== true) setLoading(true);
     api(`/${endpoint}`)
       .then((x) => setItems(x.data || []))
       .catch(() => setItems([]))
@@ -1526,6 +1530,7 @@ function AdminInboxV2({ endpoint, config }) {
   }, [endpoint]);
 
   useEffect(load, [load]);
+  useLiveRefresh(load);
 
   const shown = useMemo(() => (status === "all" ? items : items.filter((r) => r.status === status)), [items, status]);
   const fields = useMemo(() => [

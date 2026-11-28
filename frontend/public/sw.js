@@ -3,7 +3,7 @@
  * Only public, unchanging files are kept on the device. API responses, uploaded files and pages with
  * personal data are always fetched from the server and never stored.
  */
-const VERSION = "cuaits-v1";
+const VERSION = "cuaits-v2";
 const SHELL = `${VERSION}-shell`;
 const ASSETS = `${VERSION}-assets`;
 const SHELL_FILES = ["/offline.html", "/logo.jpeg", "/icons/icon-192.png", "/manifest.webmanifest"];
@@ -60,4 +60,27 @@ self.addEventListener("fetch", (event) => {
         .catch(() => caches.match(request)),
     );
   }
+});
+
+/* Phone and desktop notifications. */
+self.addEventListener("push", (event) => {
+  let data = {};
+  try { data = event.data?.json() || {}; } catch { /* an unreadable push still shows a notice */ }
+  event.waitUntil(self.registration.showNotification(data.title || "CUAITS", {
+    body: data.body || "You have a new notification.", tag: data.tag, renotify: Boolean(data.tag),
+    icon: "/icons/icon-192.png", badge: "/icons/icon-192.png", data: { url: data.url || "/" },
+  }));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const wanted = event.notification.data?.url || "/";
+  // Only pages of this site are opened.
+  const target = new URL(wanted.startsWith("/") && !wanted.startsWith("//") ? wanted : "/", self.location.origin).href;
+  event.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (windows) => {
+    const open = windows.find((w) => new URL(w.url).origin === self.location.origin);
+    if (!open) return self.clients.openWindow(target);
+    await open.focus();
+    return open.navigate(target).catch(() => self.clients.openWindow(target));
+  }));
 });

@@ -1,3 +1,4 @@
+import { useLiveRefresh } from "../lib/live";
 import { DEPARTMENT } from "../lib/constants";
 import { useConfirm } from "../components/ConfirmDialog";
 /** Executives keep the list of study programs that students choose from. */
@@ -17,6 +18,7 @@ export default function AdminPrograms() {
   const [saving, setSaving] = useState(false);
   const load = useCallback(() => api("/programs").then((x) => setItems(x.data)).catch((err) => { toast.error(err.message); setItems([]); }), [toast]);
   useEffect(() => { load(); }, [load]);
+  useLiveRefresh(load);
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
   const save = async (event) => {

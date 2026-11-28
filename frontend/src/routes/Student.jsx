@@ -1,3 +1,4 @@
+import { useLiveRefresh } from "../lib/live";
 import { FileQuestion, MessagesSquare } from "lucide-react";
 import { WebsiteLink } from "../components/ConsoleParts";
 import { Card } from "../components/UI";
@@ -541,8 +542,8 @@ export function StudentComplaints() {
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({ category: "Academic", message: "", departmentLevel: student?.departmentLevel || DEPARTMENT, website: "" });
 
-  const load = useCallback(() => {
-    setLoading(true);
+  const load = useCallback((quiet) => {
+    if (quiet !== true) setLoading(true);
     studentApi("/student/complaints")
       .then((x) => setItems(x.data || []))
       .catch(() => setItems([]))
@@ -550,6 +551,7 @@ export function StudentComplaints() {
   }, []);
 
   useEffect(load, [load]);
+  useLiveRefresh(load);
 
   const shown = useMemo(() => (status === "all" ? items : items.filter((r) => r.status === status)), [items, status]);
   const tools = useTableTools(shown, COMPLAINT_FIELDS);

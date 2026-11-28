@@ -65,12 +65,14 @@ export default function publishingRoutes() {
     if (!article || (!published(article) && !(await peekAdmin(req)))) return notFound(res);
     return res.json({ data: article });
   }));
-  const announce = (a) => notify({ audience: 'students', type: 'announcement', title: `New article: ${a.title}`, body: a.excerpt || 'Read it on the CUAITS blog.', href: `/blog/${a._id}`, refId: a._id });
+  const announce = (a, actor) => Promise.all(['students', 'admins'].map((audience) => notify({
+    audience, exclude: [actor], type: 'blog', title: `New article: ${a.title}`, body: a.excerpt || 'Read it on the CUAITS blog.', href: `/blog/${a._id}`, refId: a._id,
+  })));
   router.post('/blogs', auth, validate(articleShape), handle(async (req, res) => {
     const data = await store.insert('blogs', {
       ...req.body, author: req.body.author || req.admin.name, publishedAt: published(req.body) ? new Date().toISOString() : '', createdBy: req.admin._id,
     });
-    if (published(data)) await announce(data);
+    if (published(data)) await announce(data, req.admin._id);
     res.status(201).json({ data });
   }));
   router.put('/blogs/:id', auth, validate(articleShape), handle(async (req, res) => {
@@ -78,7 +80,7 @@ export default function publishingRoutes() {
     if (!before) return notFound(res);
     const first = published(req.body) && !before.publishedAt;
     const data = await store.update('blogs', before._id, { ...req.body, ...(first ? { publishedAt: new Date().toISOString() } : {}) });
-    if (first) await announce(data);
+    if (first) await announce(data, req.admin._id);
     return res.json({ data });
   }));
   router.delete('/blogs/:id', auth, handle(async (req, res) => ((await store.remove('blogs', req.params.id)) ? res.status(204).end() : notFound(res))));
@@ -96,6 +98,7 @@ export default function publishingRoutes() {
     if (!PAGES.includes(page)) return notFound(res);
     const saved = await store.find('pageContent', (r) => r.page === page);
     const data = saved ? await store.update('pageContent', saved._id, req.body) : await store.insert('pageContent', { page, ...req.body });
+    await notify({ audience: 'admins', exclude: [req.admin._id], type: 'content', title: 'Website page updated', body: `${req.admin.name} updated the ${page} page.`, href: '/admin/page-builder', refId: data._id });
     return res.json({ data });
   }));
 

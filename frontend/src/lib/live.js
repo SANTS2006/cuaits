@@ -1,5 +1,5 @@
 /** One shared live connection for notifications (fetch streaming, so the token stays in a header). */
-import { useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { API_URL, api } from "./api";
 import { SESSION_EVENT, anyToken } from "./session";
 
@@ -83,6 +83,18 @@ const subscribe = (fn) => { subscribers.add(fn); start(); return () => subscribe
 const snapshot = () => state;
 
 export const useNotifications = () => useSyncExternalStore(subscribe, snapshot);
+
+/** Runs `refresh` shortly after something new arrives, so open lists stay current without reloading. */
+export function useLiveRefresh(refresh) {
+  const saved = useRef(refresh);
+  useEffect(() => { saved.current = refresh; });
+  useEffect(() => {
+    let timer;
+    const arrived = () => { clearTimeout(timer); timer = setTimeout(() => saved.current(true), 600); };
+    window.addEventListener(NOTIFY_EVENT, arrived);
+    return () => { clearTimeout(timer); window.removeEventListener(NOTIFY_EVENT, arrived); };
+  }, []);
+}
 
 export const markAllRead = () => api("/notifications/read-all", { method: "POST" })
   .then(() => window.dispatchEvent(new Event(CHANGED_EVENT)));

@@ -1,3 +1,4 @@
+import { notify } from '../services/notifications.js';
 import { DEPARTMENT, FACULTY } from '../lib/members.js';
 /** Executive-only modules: verified students, contributions, records, forms and website content. */
 import { Router } from 'express';
@@ -132,7 +133,9 @@ export default function adminModuleRoutes({ studentView }) {
     res.json({ data, summary: { count: data.length, total: data.reduce((t, i) => t + Number(i.amount), 0), byType } });
   }));
   router.post('/contributions', auth, validate(contributionShape), handle(async (req, res) => {
-    res.status(201).json({ data: await store.insert('contributions', { ...req.body, currency: 'SLE', recordedBy: req.admin.name }) });
+    const data = await store.insert('contributions', { ...req.body, currency: 'SLE', recordedBy: req.admin.name });
+    await notify({ audience: 'admins', exclude: [req.admin._id], type: 'payment', title: 'Contribution recorded', body: `${req.admin.name} recorded SLE ${Number(data.amount).toLocaleString('en-US')} from ${data.contributorName}.`, href: '/admin/contributions', refId: data._id });
+    res.status(201).json({ data });
   }));
   router.put('/contributions/:id', auth, validate(contributionShape.partial()), handle(async (req, res) => {
     const data = await store.update('contributions', req.params.id, { ...req.body, updatedBy: req.admin.name });
@@ -151,6 +154,7 @@ export default function adminModuleRoutes({ studentView }) {
       ...req.body, path, kind: req.fileType.kind, mimeType: req.fileType.mime, size: req.file.size,
       originalName: String(req.file.originalname).replace(/[^\w.\- ()]/g, '_').slice(0, 160), uploadedBy: req.admin.name,
     });
+    await notify({ audience: 'admins', exclude: [req.admin._id], type: 'content', title: 'New record uploaded', body: `${req.admin.name} uploaded “${record.title}”.`, href: '/admin/records', refId: record._id });
     res.status(201).json({ data: withoutPath(record) });
   }));
   router.get('/records/:id/file', auth, handle(async (req, res) => {

@@ -99,6 +99,7 @@ export default function electionRoutes() {
     }
     const updated = await store.update('elections', election._id, patch);
     if (patch.status === 'open' && !election.openedAt) {
+      await notify({ audience: 'admins', exclude: [req.admin._id], type: 'election', title: `Voting is open: ${updated.title}`, body: `${updated.department} election.`, href: `/vote/${updated._id}`, refId: updated._id });
       await notify({ audience: 'students', type: 'election', title: `Voting is open: ${updated.title}`, body: `${updated.department} election. You can vote once.`, href: `/vote/${updated._id}`, refId: updated._id });
     }
     await reply(res, updated);

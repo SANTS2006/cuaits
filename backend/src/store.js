@@ -9,7 +9,7 @@ const query = async (text, params) => {
 
 /** Holds the list of changes made while a request is being handled, for the audit log. */
 export const activity = new AsyncLocalStorage();
-const UNTRACKED = new Set(['auditLogs', 'notifications', 'votes', 'communityMessages', 'communityKeys', 'communityFiles', 'communityRoom']);
+const UNTRACKED = new Set(['auditLogs', 'notifications', 'votes', 'communityMessages', 'communityKeys', 'communityFiles', 'communityRoom', 'pushSubscriptions', 'pushKeys']);
 const track = (collection, operation, record, fields) => {
   const changes = activity.getStore();
   if (!changes || !record || UNTRACKED.has(collection) || changes.length >= 50) return;
@@ -26,6 +26,24 @@ export const store = {
   async all(collection) {
     const { rows } = await query(`SELECT data FROM ${tableName(collection)} ORDER BY created_at`);
     return rows.map((row) => row.data);
+  },
+  /** Records whose JSON field equals a value, without loading the whole table. */
+  async where(collection, field, value) {
+    const { rows } = await query(`SELECT data FROM ${tableName(collection)} WHERE data->>$1::text = $2 ORDER BY created_at`, [field, String(value)]);
+    return rows.map((row) => row.data);
+  },
+  /** The newest `limit` records (or those just before or after a timestamp), returned oldest first. */
+  async page(collection, { before = '', after = '', limit = 50 } = {}) {
+    const forward = Boolean(after);
+    const cursor = after || before;
+    const { rows } = await query(
+      `SELECT data FROM ${tableName(collection)}
+        ${cursor ? `WHERE (data->>'createdAt') ${forward ? '>' : '<'} $2` : ''}
+        ORDER BY (data->>'createdAt') ${forward ? 'ASC' : 'DESC'} LIMIT $1`,
+      cursor ? [limit, cursor] : [limit],
+    );
+    const data = rows.map((row) => row.data);
+    return forward ? data : data.reverse();
   },
   async find(collection, predicate) {
     return (await this.all(collection)).find(predicate);

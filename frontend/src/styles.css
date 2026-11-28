@@ -908,3 +908,48 @@ input::-webkit-calendar-picker-indicator { width: 20px; height: 20px; opacity: 1
 @media (min-width: 1200px) { .site-links .site-link { padding-left: 0.45rem; padding-right: 0.45rem; font-size: 0.86rem; } }
 .cms-plain-top:has(.cms-section) { padding-top: var(--header-h); }
 .cms-plain-top:has(.cms-section) + main { padding-top: 0; }
+
+/* ---------- Full association name beside the logo ---------- */
+.brand-full { display: none; flex-direction: column; font-size: 0.74rem; font-weight: 800; line-height: 1.2; letter-spacing: 0.01em; white-space: nowrap; }
+@media (min-width: 768px) { .site-brand .brand-short, .console-brand .brand-short { display: none; } .brand-full { display: flex; } }
+.site-brand { flex: none; }
+.console-brand .brand-full { color: #fff; font-size: 0.8rem; }
+/* The sidebar keeps the full name on every size, because it has room when open. */
+.console-brand .brand-short { display: none; }
+.console-brand .brand-full { display: flex; }
+@media (min-width: 1200px) and (max-width: 1439px) {
+  .site-header .site-navbar-modern { gap: 8px; padding-inline: 14px; }
+  .site-links { gap: 0; }
+  .site-links .site-link { padding-inline: 0.36rem; font-size: 0.81rem; }
+}
+@media (min-width: 1400px) and (max-width: 1699px) { .site-header .site-nav-btn-primary { display: none !important; } }
+
+/* ---------- Phone and email in the top bar on small screens ---------- */
+@media (max-width: 767px) {
+  .site-header .site-topbar { gap: 6px; padding: 0 10px; font-size: clamp(0.5rem, 2.6vw, 0.74rem); }
+  .site-topbar-contact { flex: 1; justify-content: space-between; gap: 8px; }
+  .site-topbar-contact a { gap: 4px; flex: none; }
+  .site-topbar-contact .topbar-email { flex: 0 1 auto; min-width: 0; }
+  .topbar-email span { overflow: hidden; text-overflow: ellipsis; }
+  .site-topbar .social-row { display: none; }
+}
+
+/* ---------- Phone notification switch ---------- */
+.push-toggle { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--text-primary); flex-wrap: wrap; }
+.push-toggle > div { flex: 1 1 220px; min-width: 0; }
+.push-toggle p { margin: 2px 0 0; font-size: 0.86rem; color: var(--text-secondary); }
+.push-toggle.is-compact { margin: 0; border-width: 1px 0 0; border-radius: 0; padding: 10px 14px; font-size: 0.84rem; }
+.push-toggle.is-compact > div { flex-basis: 140px; }
+
+/* ---------- Small screens: nothing may be wider than the screen ---------- */
+@media (max-width: 767px) {
+  .admin-v2-main, .admin-v2-content { min-width: 0; max-width: 100%; }
+  .admin-v2-content :is(.row) { margin-inline: calc(var(--bs-gutter-x, 1.5rem) * -0.5); }
+  .admin-v2-content img, .site-page img, .admin-v2-content video { max-width: 100%; }
+  .admin-v2-content :is(h1, h2, h3, h4, p, dd, .ui-pageheader-title), .site-page :is(h1, h2, h3, h4, p, li, dd) { overflow-wrap: anywhere; }
+  .ui-pageheader { flex-wrap: wrap; }
+  .ui-pageheader-action, .ui-pageheader-action > * { max-width: 100%; flex-wrap: wrap; }
+  .notif-dropdown { position: fixed; top: 64px; left: 8px; right: 8px; width: auto; }
+  .chip-row { flex-wrap: wrap; }
+  .table-search { flex-basis: 100%; }
+}

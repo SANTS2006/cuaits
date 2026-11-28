@@ -2,7 +2,8 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { store } from '../store.js';
-import { auth, activeMember } from '../lib/session.js';
+import { auth, activeMember, isActiveMember } from '../lib/session.js';
+import { notify } from '../services/notifications.js';
 import { handle, text, validate } from '../lib/validation.js';
 import { readStoredFile, receiveFile, removeFile, saveFile } from '../services/storage.js';
 
@@ -38,6 +39,12 @@ export default function learningRoutes() {
       ...req.body, course: existing?.course || course, year: req.body.year || '', path: await saveFile('private', req.file.buffer, req.fileType),
       mimeType: req.fileType.mime, size: req.file.size, originalName: String(req.file.originalname).replace(/[^\w.\- ()]/g, '_').slice(0, 160), uploadedBy: req.admin.name,
     });
+    // Only active members can open past questions, so only they are told.
+    const members = (await store.all('students')).filter(isActiveMember).map((s) => s._id);
+    const title = `New past question: ${paper.course}`;
+    const body = `${paper.program} · ${paper.level} · ${paper.semester} · ${paper.examType}`;
+    if (members.length) await notify({ audience: 'selected', recipients: members, type: 'past-paper', title, body, href: '/dashboard/past-questions', refId: paper._id });
+    await notify({ audience: 'admins', exclude: [req.admin._id], type: 'past-paper', title, body, href: '/admin/past-questions', refId: paper._id });
     return res.status(201).json({ data: withoutPath(paper) });
   }));
 

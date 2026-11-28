@@ -4,13 +4,16 @@ import { store } from '../store.js';
 import { handle } from '../lib/validation.js';
 import { readSession } from '../lib/session.js';
 import { appUrl, sendEmail } from '../lib/mailer.js';
+import { z } from 'zod';
+import { validate } from '../lib/validation.js';
+import { endpointHash, isPushEndpoint, pushNotification, vapidKeys } from './push.js';
 
 const clients = new Set();
 const push = (match, event) => {
   for (const client of clients) if (match(client)) client.res.write(`data: ${JSON.stringify(event)}\n\n`);
 };
 
-const isFor = (item, session) => (session.type === 'admin'
+const isFor = (item, session) => !item.exclude?.includes(session.account._id) && (session.type === 'admin'
   // Executives also receive what is sent to their own membership record.
   ? item.audience === 'admins' || (item.audience === 'selected' && Boolean(session.account.memberId) && item.recipients?.includes(session.account.memberId))
   : item.audience === 'students' || (item.audience === 'selected' && item.recipients?.includes(session.account._id)));
@@ -19,10 +22,11 @@ const isFor = (item, session) => (session.type === 'admin'
  * audience: 'admins' | 'students' (every student) | 'selected' (with recipient student ids).
  * A failure here is logged and never breaks the action that triggered it.
  */
-export async function notify({ audience, recipients = [], type, title, body = '', href = '', refId = '', email = false }) {
+export async function notify({ audience, recipients = [], exclude = [], type, title, body = '', href = '', refId = '', email = false }) {
   try {
-    const item = await store.insert('notifications', { audience, recipients, type, title, body: String(body).slice(0, 2000), href, refId, readBy: [] });
+    const item = await store.insert('notifications', { audience, recipients, exclude, type, title, body: String(body).slice(0, 2000), href, refId, readBy: [] });
     push((c) => isFor(item, c.session), { id: item._id, type, title });
+    if (process.env.NODE_ENV !== 'test') pushNotification(item, isFor).catch((error) => console.error('Phone notifications failed:', error.message));
     if (email) {
       emailAudience(item).catch((error) => console.error('Notification emails failed:', error.message));
     }
@@ -60,7 +64,8 @@ export default function notificationRoutes() {
     if (!req.session) return res.status(401).json({ message: 'Authentication required.' });
     next();
   }));
-  const mine = async (session) => (await store.all('notifications'))
+  // Only the newest few hundred are read, however long the history grows.
+  const mine = async (session) => (await store.page('notifications', { limit: 500 }))
     .filter((item) => isFor(item, session) && item.createdAt >= (session.account.createdAt || ''))
     .reverse();
 
@@ -83,6 +88,33 @@ export default function notificationRoutes() {
   const markRead = async (item, id) => ((item.readBy || []).includes(id)
     ? item
     : store.update('notifications', item._id, { readBy: [...(item.readBy || []), id] }));
+
+  /* ---------- Phone and desktop notifications ---------- */
+  router.get('/push/key', handle(async (req, res) => res.json({ publicKey: (await vapidKeys()).publicKey })));
+  router.post('/push/subscribe', validate(z.object({
+    endpoint: z.string().max(1000).refine(isPushEndpoint, 'This browser’s notification service is not supported.'),
+    keys: z.object({ p256dh: z.string().min(20).max(200), auth: z.string().min(8).max(100) }),
+  })), handle(async (req, res) => {
+    const { endpoint, keys } = req.body;
+    const { account, type } = req.session;
+    const hash = endpointHash(endpoint);
+    const values = { endpoint, endpointHash: hash, keys, accountId: account._id, accountType: type, tokenVersion: account.tokenVersion || 0 };
+    // A device belongs to whoever is signed in on it now.
+    const existing = (await store.where('pushSubscriptions', 'endpointHash', hash))[0];
+    if (existing) await store.update('pushSubscriptions', existing._id, values);
+    else {
+      const owned = await store.where('pushSubscriptions', 'accountId', account._id);
+      for (const old of owned.slice(0, Math.max(0, owned.length - 9))) await store.remove('pushSubscriptions', old._id);
+      await store.insert('pushSubscriptions', values);
+    }
+    res.status(201).json({ ok: true });
+  }));
+  router.post('/push/unsubscribe', validate(z.object({ endpoint: z.string().max(1000) })), handle(async (req, res) => {
+    for (const sub of await store.where('pushSubscriptions', 'endpointHash', endpointHash(req.body.endpoint))) {
+      if (sub.accountId === req.session.account._id) await store.remove('pushSubscriptions', sub._id);
+    }
+    res.status(204).end();
+  }));
 
   router.post('/read-all', handle(async (req, res) => {
     for (const item of await mine(req.session)) await markRead(item, req.session.account._id);

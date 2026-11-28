@@ -1,3 +1,4 @@
+import { useLiveRefresh } from "../lib/live";
 import { useConfirm } from "../components/ConfirmDialog";
 /** Student voting: the list of elections and the ballot reached by link or QR code. */
 import { useCallback, useEffect, useState } from "react";
@@ -14,7 +15,9 @@ const state = (e) => (e.hasVoted ? { label: "You voted", variant: "success" } : 
 export function StudentElections() {
   const [items, setItems] = useState(null);
   const [error, setError] = useState("");
-  useEffect(() => { studentApi("/student/elections").then((x) => setItems(x.data)).catch((err) => { setError(err.message); setItems([]); }); }, []);
+  const load = useCallback(() => studentApi("/student/elections").then((x) => setItems(x.data)).catch((err) => { setError(err.message); setItems((current) => current || []); }), []);
+  useEffect(() => { load(); }, [load]);
+  useLiveRefresh(load);
   return (
     <div>
       <PageHeader eyebrow="VOTING" title="Elections" description="Each student can vote once in an election." />

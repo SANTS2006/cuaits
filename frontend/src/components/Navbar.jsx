@@ -1,3 +1,4 @@
+import BrandName from "./BrandName";
 import { CircleUserRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
@@ -79,14 +80,14 @@ export default function Navbar() {
       <div className="site-topbar">
         <div className="site-topbar-contact">
           {site.phones[0] && <a href={`tel:${site.phones[0].replace(/\s/g, "")}`}><FaPhoneAlt size={11} /> {site.phones[0]}</a>}
-          {site.emails[0] && <a className="d-none d-md-inline-flex" href={`mailto:${site.emails[0]}`}><FaEnvelope size={11} /> {site.emails[0]}</a>}
+          {site.emails[0] && <a className="topbar-email" href={`mailto:${site.emails[0]}`}><FaEnvelope size={11} /> <span>{site.emails[0]}</span></a>}
         </div>
         <SocialLinks social={site.social} />
       </div>
       <nav className="site-navbar-modern" aria-label="Main">
         <Link to="/" className="site-brand">
           <img src={logo} alt="" width={42} height={42} />
-          <strong>CUAITS</strong>
+          <BrandName />
         </Link>
         <div className="site-links d-none d-xl-flex">{links}</div>
         <div className="site-nav-actions">

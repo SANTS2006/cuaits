@@ -19,7 +19,9 @@ import { profilePicture } from '../lib/members.js';
 
 const MAX_FILE_MB = 15;
 const clients = new Set();
-const broadcast = () => { for (const res of clients) res.write('data: changed\n\n'); };
+const PAGE = 40;
+/** Tells open chats what changed: "message", "deleted:<id>" or "keys". No content is ever sent this way. */
+const broadcast = (event = 'keys') => { for (const res of clients) res.write(`data: ${event}\n\n`); };
 
 const base64 = (max) => z.string().min(1).max(max).regex(/^[A-Za-z0-9+/=]+$/);
 const publicKeyShape = z.string().max(600).refine((value) => {
@@ -32,6 +34,9 @@ const uploadOne = multer({ storage: multer.memoryStorage(), limits: { fileSize: 
 
 const limit = (windowMs, max, message) => rateLimit({ windowMs, max, keyGenerator: (req) => req.account._id, standardHeaders: true, legacyHeaders: false, message: { message } });
 
+let lastNotice = 0;
+let noticeIds = [];
+
 export default function communityRoutes() {
   const router = Router();
   router.use('/community', activeMember);
@@ -39,9 +44,9 @@ export default function communityRoutes() {
   const fileLimit = limit(15 * 60 * 1000, 30, 'Too many uploads. Try again later.');
   const keyLimit = limit(15 * 60 * 1000, 200, 'Too many requests. Try again shortly.');
 
-  const keyOf = (userId) => store.find('communityKeys', (k) => k.userId === userId);
+  const keyOf = async (userId) => (await store.where('communityKeys', 'userId', userId))[0];
   const room = async () => (await store.all('communityRoom'))[0] || null;
-  const isBanned = async (userId) => Boolean(await store.find('communityBans', (b) => b.userId === userId));
+  const isBanned = async (userId) => (await store.where('communityBans', 'userId', userId)).length > 0;
   const notBanned = handle(async (req, res, next) => ((await isBanned(req.account._id))
     ? res.status(403).json({ message: 'An executive has paused your community access.' }) : next()));
   const displayName = (account) => account.fullName || account.name || 'Member';
@@ -52,6 +57,25 @@ export default function communityRoutes() {
     const admins = await store.all('admins');
     const students = (await store.all('students')).filter(isActiveMember);
     return new Set([...admins.map((a) => a._id), ...students.map((s) => s._id)]);
+  };
+
+  const announceMessage = async (req) => {
+    if (Date.now() - lastNotice < 2 * 60 * 1000) return;
+    lastNotice = Date.now();
+    const previous = noticeIds;
+    noticeIds = [];
+    for (const old of previous) await store.remove('notifications', old);
+    const allowed = await eligible();
+    const banned = new Set((await store.all('communityBans')).map((b) => b.userId));
+    const admins = new Set((await store.all('admins')).map((a) => a._id));
+    const members = [...allowed].filter((userId) => !admins.has(userId) && !banned.has(userId));
+    // The words are encrypted, so the notice only says who wrote.
+    const common = { type: 'community', title: 'New community message', body: `${displayName(req.account)} wrote in the CUAITS community.`, exclude: [req.account._id] };
+    const items = await Promise.all([
+      notify({ ...common, audience: 'selected', recipients: members, href: '/dashboard/community' }),
+      notify({ ...common, audience: 'admins', href: '/admin/community' }),
+    ]);
+    noticeIds = items.filter(Boolean).map((item) => item._id);
   };
 
   router.get('/community/state', notBanned, handle(async (req, res) => {
@@ -111,10 +135,14 @@ export default function communityRoutes() {
   }));
 
   router.get('/community/messages', notBanned, handle(async (req, res) => {
-    const all = await store.all('communityMessages');
-    const before = String(req.query.before || '');
-    const older = before ? all.filter((m) => m.createdAt < before) : all;
-    res.json({ data: older.slice(-60).map(({ reports, ...m }) => ({ ...m, ...(req.accountType === 'admin' ? { reportCount: reports?.length || 0 } : {}) })), more: older.length > 60 });
+    const stamp = (value) => (/^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(String(value || '')) ? String(value) : '');
+    const before = stamp(req.query.before);
+    const after = stamp(req.query.after);
+    // One extra row shows whether there is anything further, without counting the whole table.
+    const rows = await store.page('communityMessages', { before, after, limit: PAGE + 1 });
+    const more = rows.length > PAGE;
+    const page = !more ? rows : after ? rows.slice(0, PAGE) : rows.slice(1);
+    res.json({ data: page.map(({ reports, ...m }) => ({ ...m, ...(req.accountType === 'admin' ? { reportCount: reports?.length || 0 } : {}) })), more });
   }));
 
   router.post('/community/messages', postLimit, notBanned, validate(z.object({ iv: base64(40), ciphertext: base64(30000), fileId: z.string().max(80).optional() })), handle(async (req, res) => {
@@ -128,7 +156,8 @@ export default function communityRoutes() {
       userId: req.account._id, name: displayName(req.account), role: req.accountType === 'admin' ? 'Executive' : 'Member', photo: picture(req),
       iv, ciphertext, fileId: fileId || '', roomVersion: (await room())?.version || 1,
     });
-    broadcast();
+    broadcast('message');
+    announceMessage(req).catch((error) => console.error('Community notification failed:', error.message));
     return res.status(201).json({ data });
   }));
 
@@ -155,7 +184,7 @@ export default function communityRoutes() {
     await store.remove('communityMessages', message._id);
     const file = message.fileId ? await store.remove('communityFiles', message.fileId) : null;
     if (file) await removeFile(file.path).catch(() => {});
-    broadcast();
+    broadcast(`deleted:${message._id}`);
     return res.status(204).end();
   }));
 
