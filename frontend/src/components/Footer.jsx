@@ -6,7 +6,7 @@ import logo from "../assets/cuaits logo.jpeg";
 
 const LINKS = [
   ["/about", "About"], ["/leadership", "Leadership"], ["/announcements", "Announcements"], ["/events", "Events"],
-  ["/shop", "Shop"], ["/contact", "Contact"], ["/complaint-box", "Complaint Box"],
+  ["/blog", "Blog"], ["/shop", "Shop"], ["/donate", "Donate"], ["/contact", "Contact"], ["/complaint-box", "Complaint Box"],
 ];
 
 export default function Footer() {

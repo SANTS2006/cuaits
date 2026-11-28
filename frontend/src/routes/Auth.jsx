@@ -117,7 +117,8 @@ function useFinishSignIn() {
     toast.success(message, "Signed in successfully");
     const next = safeNext(params.get("next"));
     // A voting link always wins; otherwise executives go to the console and students to where they were heading.
-    const adminHome = next.startsWith("/vote/") || next.startsWith("/admin") ? next : "/admin";
+    // Executives follow any link they came from, except student-dashboard pages.
+    const adminHome = next && !next.startsWith("/dashboard") ? next : "/admin";
     navigate(isAdmin ? adminHome : next || "/dashboard", { replace: true });
   };
 }

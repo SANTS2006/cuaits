@@ -1,3 +1,4 @@
+import { Globe } from "lucide-react";
 /** Pieces shared by the student and executive areas. */
 import { useCallback, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -25,6 +26,10 @@ export function SidebarBrand({ to }) {
     </Link>
   );
 }
+
+export const WebsiteLink = () => (
+  <Link to="/" className="website-link" title="Back to the website"><Globe size={17} aria-hidden="true" /><span>Website</span></Link>
+);
 
 /** Logo shown beside the menu button on small screens. */
 export const TopbarLogo = ({ to }) => (

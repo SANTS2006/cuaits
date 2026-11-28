@@ -11,6 +11,7 @@ import { notify } from './notifications.js';
 const KINDS = {
   orders: { label: 'order', studentPage: '/dashboard/orders', adminPage: '/admin/orders' },
   formFees: { label: 'form fee', studentPage: '/dashboard/membership', adminPage: '/admin/forms' },
+  donations: { label: 'donation', studentPage: '/donate', adminPage: '/admin/donations' },
 };
 
 const money = (record) => `SLE ${Number(record.amount).toLocaleString('en-US')}`;

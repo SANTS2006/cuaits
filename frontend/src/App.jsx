@@ -1,5 +1,12 @@
+import AdminDonations from "./routes/AdminDonations";
+import { AdminBlog, AdminBlogEditor, AdminPageBuilder } from "./routes/AdminPublishing";
+import { AdminPastQuestions, StudentPastQuestions } from "./routes/PastQuestions";
+import Community from "./routes/Community";
+import { BlogArticle, BlogList } from "./routes/Blog";
+import { DonatePage, DonationThanks } from "./routes/Donate";
+import { PageSections } from "./components/PageSections";
 import React from "react";
-import { Routes, Route, Outlet, Navigate } from "react-router-dom";
+import { Routes, Route, Outlet, Navigate, useLocation } from "react-router-dom";
 import About from "./routes/About";
 import { Login, Register, ForgotPassword, ResetPassword, CompleteProfile } from "./routes/Auth";
 import Contact from "./routes/Contact";
@@ -28,12 +35,20 @@ import { StudentLayout, StudentOverview, StudentEvents, StudentMembership, Stude
 import { AdminContributions, AdminEventDetail, AdminRecords, AdminRegisteredStudents, AdminSiteContent, AdminVerifiedStudents, FormBuilderPage, Tabs } from "./routes/AdminModules";
 import VerifyMember from "./routes/VerifyMember";
 
+/** The shop and legal pages have no shared banner, so their "top" sections go above the page. */
+function PlainPageTop() {
+  const { pathname } = useLocation();
+  return ["/shop", "/terms", "/privacy"].includes(pathname) ? <div className="cms-plain-top"><PageSections position="top" /></div> : null;
+}
+
 function PublicLayout() {
   useReveal();
   return (
     <>
       <Navbar />
+      <PlainPageTop />
       <Outlet />
+      <PageSections position="bottom" />
       <Footer />
     </>
   );
@@ -74,6 +89,12 @@ function App() {
         <Route path="audit-logs" element={<AdminAuditLogs />} />
         <Route path="programs" element={<AdminPrograms />} />
         <Route path="payments" element={<AdminPayments />} />
+        <Route path="donations" element={<AdminDonations />} />
+        <Route path="blog" element={<AdminBlog />} />
+        <Route path="blog/:id" element={<AdminBlogEditor />} />
+        <Route path="page-builder" element={<AdminPageBuilder />} />
+        <Route path="past-questions" element={<AdminPastQuestions />} />
+        <Route path="community" element={<Community />} />
         <Route path="membership" element={<StudentMembership />} />
         <Route path="elections" element={<AdminElections />} />
         <Route path="elections/:id" element={<AdminElectionDetail />} />
@@ -90,6 +111,8 @@ function App() {
       <Route path="dashboard" element={<StudentLayout />}>
         <Route index element={<StudentOverview />} />
         <Route path="events" element={<StudentEvents />} />
+        <Route path="past-questions" element={<StudentPastQuestions />} />
+        <Route path="community" element={<Community />} />
         <Route path="elections" element={<StudentElections />} />
         <Route path="membership" element={<StudentMembership />} />
         <Route path="complaints" element={<StudentComplaints />} />
@@ -109,6 +132,10 @@ function App() {
       <Route path="events/:id" element={<EventDetail />} />
       <Route path="announcements/:id" element={<AnnouncementDetail />} />
       <Route path="shop" element={<PublicShop />} />
+      <Route path="blog" element={<BlogList />} />
+      <Route path="blog/:id" element={<BlogArticle />} />
+      <Route path="donate" element={<DonatePage />} />
+      <Route path="donate/thank-you" element={<DonationThanks />} />
       <Route path="shop/checkout" element={<ShopCheckout />} />
       <Route path="terms" element={<Terms />} />
       <Route path="privacy" element={<Privacy />} />

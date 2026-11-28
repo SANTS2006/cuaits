@@ -1,3 +1,6 @@
+import { FileQuestion, HeartHandshake, LayoutTemplate, MessagesSquare, Newspaper } from "lucide-react";
+import { WebsiteLink } from "../components/ConsoleParts";
+import { RefundDialog } from "../components/RefundDialog";
 import { isDrawnSignature } from "../lib/constants";
 import { FileDrop } from "../components/FileDrop";
 import { FaGraduationCap } from "../lib/icons";
@@ -440,8 +443,12 @@ const sidebarNav = [
   { to: "/admin/events", label: "Events", icon: <FaCalendarAlt />, key: "events" },
   { to: "/admin/leadership", label: "Leadership", icon: <FaUsers />, key: "leadership" },
   { to: "/admin/website", label: "Website content", icon: <FaGlobe />, key: "website" },
+  { to: "/admin/page-builder", label: "Website builder", icon: <LayoutTemplate size="1em" />, key: "page-builder" },
+  { to: "/admin/blog", label: "Blog and articles", icon: <Newspaper size="1em" />, key: "blog" },
   { section: "Students" },
   { to: "/admin/programs", label: "Programs", icon: <FaGraduationCap />, key: "programs" },
+  { to: "/admin/past-questions", label: "Past questions", icon: <FileQuestion size="1em" />, key: "past-questions" },
+  { to: "/admin/community", label: "Community", icon: <MessagesSquare size="1em" />, key: "community" },
   { to: "/admin/verified-students", label: "Verified students", icon: <FaUserPlus />, key: "verified" },
   { to: "/admin/forms", label: "Forms", icon: <FaWpforms />, key: "forms", badgeFrom: "formFees" },
   { to: "/admin/id-cards", label: "ID cards", icon: <FaIdCard />, key: "id-cards", badgeFrom: "idCards" },
@@ -450,6 +457,7 @@ const sidebarNav = [
   { to: "/admin/products", label: "Products", icon: <FaShoppingBag />, key: "products" },
   { to: "/admin/orders", label: "Orders", icon: <FaBox />, key: "orders", badgeFrom: "orders" },
   { to: "/admin/payments", label: "Payments and funds", icon: <FaHandHoldingUsd />, key: "payments" },
+  { to: "/admin/donations", label: "Donations", icon: <HeartHandshake size="1em" />, key: "donations" },
   { to: "/admin/contributions", label: "Contributions", icon: <FaHandHoldingUsd />, key: "contributions" },
   { to: "/admin/records", label: "Records", icon: <FaFolderOpen />, key: "records" },
   { section: "Inbox" },
@@ -1091,6 +1099,7 @@ export function AdminOrders() {
   const [items, setItems] = useState([]);
   const [status, setStatus] = useState("paid");
   const [saving, setSaving] = useState("");
+  const [refunding, setRefunding] = useState(null);
   const [confirmRow, setConfirmRow] = useState(null);
 
   const load = useCallback(() => {
@@ -1169,9 +1178,12 @@ export function AdminOrders() {
                     return (
                       <div style={{ display: "flex", gap: 6 }}>
                         <Button size="sm" variant="primary" loading={saving === r._id} onClick={() => patch(r, "fulfilled")}>Fulfill</Button>
-                        <Button size="sm" variant="outline" onClick={() => patch(r, "refunded")}>Refund</Button>
+                        <Button size="sm" variant="outline" disabled={r.refundStatus === "pending"} onClick={() => setRefunding({ source: "shop", id: r._id, amount: r.amount, name: r.studentName || r.customerName, phone: r.customerPhone })}>{r.refundStatus === "pending" ? "Refund pending" : "Refund"}</Button>
                       </div>
                     );
+                  }
+                  if (r.status === "fulfilled") {
+                    return <Button size="sm" variant="outline" disabled={r.refundStatus === "pending"} onClick={() => setRefunding({ source: "shop", id: r._id, amount: r.amount, name: r.studentName || r.customerName, phone: r.customerPhone })}>{r.refundStatus === "pending" ? "Refund pending" : "Refund"}</Button>;
                   }
                   return null;
                 },
@@ -1185,6 +1197,7 @@ export function AdminOrders() {
           />
         </>
       )}
+      <RefundDialog target={refunding} onClose={() => setRefunding(null)} onDone={load} />
       <PaymentConfirmModal
         open={Boolean(confirmRow)}
         row={confirmRow}
@@ -1203,6 +1216,7 @@ export function AdminFormFees() {
   const [items, setItems] = useState([]);
   const [status, setStatus] = useState("paid");
   const [saving, setSaving] = useState("");
+  const [refunding, setRefunding] = useState(null);
   const [confirmRow, setConfirmRow] = useState(null);
 
   const load = useCallback(() => {
@@ -1265,6 +1279,9 @@ export function AdminFormFees() {
               { header: "Progress", minWidth: 120, cell: (r) => { const p = formFeeProgress(r); return <Badge variant={p.variant}>{p.label}</Badge>; } },
               {
                 header: "", minWidth: 180, cell: (r) => {
+                  if (r.status === "paid") {
+                    return <Button size="sm" variant="outline" disabled={r.refundStatus === "pending"} onClick={() => setRefunding({ source: "fee", id: r._id, amount: r.amount, name: r.studentName })}>{r.refundStatus === "pending" ? "Refund pending" : "Refund"}</Button>;
+                  }
                   if (r.status !== "pending") return r.confirmedBy ? <span className="text-muted">Confirmed by {r.confirmedBy}</span> : null;
                   return (
                     <div style={{ display: "flex", gap: 6 }}>
@@ -1283,6 +1300,7 @@ export function AdminFormFees() {
           />
         </>
       )}
+      <RefundDialog target={refunding} onClose={() => setRefunding(null)} onDone={load} />
       <PaymentConfirmModal
         open={Boolean(confirmRow)}
         row={confirmRow}
@@ -1776,6 +1794,7 @@ export function AdminLayout() {
 
           <div className="admin-v2-topbar-spacer" />
 
+          <WebsiteLink />
           <ThemeToggle />
           <NotificationBell />
 

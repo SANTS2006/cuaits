@@ -8,7 +8,7 @@ let last = "";
 export function useVisitLog() {
   const { pathname } = useLocation();
   useEffect(() => {
-    if (pathname === last) return;
+    if (pathname === last || pathname === "/complaint-box") return;
     last = pathname;
     post("/audit/visit", { path: pathname }).catch(() => {});
   }, [pathname]);

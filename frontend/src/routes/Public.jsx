@@ -1,8 +1,17 @@
+import { PageSections, usePage } from "../components/PageSections";
+import { mediaUrl } from "../lib/api";
 import { Link } from "react-router-dom";
 import { FaAngleRight } from "../lib/icons";
 
 export function PageHero({ title, eyebrow = "CUAITS", children }) {
-  return <section className="page-hero d-flex align-items-center"><div className="hero-overlay" /><div className="container position-relative text-white"><div className="small mb-3 opacity-75">Home <FaAngleRight className="mx-1" /> <span className="text-warning">{title}</span></div><div className="eyebrow">{eyebrow}</div><h1 className="display-4 fw-bold mt-3">{title}</h1>{children}</div></section>;
+  const hero = usePage()?.hero;
+  const style = hero?.image ? { backgroundImage: `url("${encodeURI(mediaUrl(hero.image))}")`, backgroundSize: "cover", backgroundPosition: "center" } : undefined;
+  return (
+    <>
+      <section className="page-hero d-flex align-items-center" style={style}><div className="hero-overlay" /><div className="container position-relative text-white"><div className="small mb-3 opacity-75">Home <FaAngleRight className="mx-1" /> <span className="text-warning">{title}</span></div><div className="eyebrow">{eyebrow}</div><h1 className="display-4 fw-bold mt-3">{hero?.title || title}</h1>{hero?.subtitle ? <p>{hero.subtitle}</p> : children}</div></section>
+      <PageSections position="top" />
+    </>
+  );
 }
 
 export function EmptyState({ children }) { return <div className="empty-state">{children}</div>; }

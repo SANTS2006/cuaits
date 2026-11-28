@@ -50,6 +50,14 @@ const RULES = [
   ['POST', /^\/elections$/, 'voting', 'Created an election'],
   ['PUT', /^\/elections\//, 'voting', 'Changed election settings'],
   ['DELETE', /^\/elections\//, 'voting', 'Deleted an election'],
+  ['POST', /^\/refunds$/, 'payment', 'Requested a refund'],
+  [null, /^\/blogs/, 'content', 'Changed a blog article'],
+  ['PUT', /^\/page-content\//, 'content', 'Changed website page content'],
+  ['POST', /^\/content-media$/, 'content', 'Uploaded website media'],
+  [null, /^\/past-papers/, 'learning', 'Changed or downloaded past questions'],
+  ['POST', /^\/community\/messages$/, 'community', 'Sent a community message'],
+  [null, /^\/community\//, 'community', 'Community activity'],
+  [null, /^\/donations/, 'donation', 'Donation activity'],
   ['POST', /^\/payouts$/, 'payment', 'Requested a withdrawal'],
   ['POST', /^\/payouts\/[^/]+\/check$/, 'payment', 'Checked a withdrawal'],
   [null, /^\/payout-accounts/, 'payment', 'Changed saved mobile money numbers'],
@@ -79,7 +87,7 @@ const actorFrom = (type, account) => ({
 export function auditTrail(req, res, next) {
   const method = req.method;
   const path = req.path.replace(/^\/v1/, '').replace(/\/+$/, '') || '/';
-  const download = method === 'GET' && /^\/records\/[^/]+\/file$/.test(path);
+  const download = method === 'GET' && /^\/(records|past-papers)\/[^/]+\/file$/.test(path);
   if (!download && !['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) return next();
 
   // The session is read before the request runs: a password change ends the old session.
@@ -97,6 +105,14 @@ export function auditTrail(req, res, next) {
   res.on('finish', async () => {
     try {
       const current = await session;
+      if (res.locals.anonymous) {
+        await store.insert('auditLogs', {
+          actorType: 'guest', actorId: '', actorName: 'Anonymous', actorEmail: '', actorStudentId: '', category: 'complaints',
+          action: 'Submitted an anonymous complaint', method, path, status: res.statusCode, outcome: res.statusCode < 400 ? 'success' : 'failed',
+          ip: '', userAgent: '', changes: [], details: {}, file: null,
+        });
+        return;
+      }
       const body = Buffer.isBuffer(req.body) ? {} : req.body || {};
       const webhook = path.startsWith('/webhooks/');
       const actor = signedIn
@@ -109,7 +125,7 @@ export function auditTrail(req, res, next) {
       await store.insert('auditLogs', {
         ...actor, category, action: category === 'visit' ? `Visited ${String(body.path || '/').slice(0, 200)}` : action,
         method, path, status: res.statusCode, outcome: res.statusCode < 400 ? 'success' : 'failed', ip, userAgent, changes,
-        details: category === 'visit' || /\/vote$/i.test(path) ? {} : sanitize(body),
+        details: category === 'visit' || /\/vote$/i.test(path) || path.startsWith('/community') ? {} : sanitize(body),
         file: req.file ? { name: String(req.file.originalname).slice(0, 160), size: req.file.size, type: req.file.mimetype } : null,
       });
     } catch (error) {

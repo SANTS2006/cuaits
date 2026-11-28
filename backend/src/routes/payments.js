@@ -11,7 +11,8 @@ import { store } from '../store.js';
 import { auth, superAdminOnly } from '../lib/session.js';
 import { handle, text, validate } from '../lib/validation.js';
 import { createPayout, getBalance, getPayout, monimeReady, toMinorUnits } from '../monime.js';
-import { reconcilePendingPayments } from '../services/payments.js';
+import { releaseStock, reconcilePendingPayments } from '../services/payments.js';
+import { sendEmail } from '../lib/mailer.js';
 import { notify } from '../services/notifications.js';
 
 export const PROVIDERS = { m17: 'Orange Money', m18: 'Afrimoney (Africell)' };
@@ -32,7 +33,7 @@ const common = (record) => ({
   id: record._id, amount: Number(record.amount || 0), currency: 'SLE', outcome: outcomeOf(record), status: record.status,
   monimeStatus: record.monimeStatus || '', receipt: record.receipt || '', method: record.paymentMethod || 'monime',
   transactionRef: record.transactionRef || '', checkoutSessionId: record.checkoutSessionId || '', createdAt: record.createdAt,
-  paidAt: record.paidAt || '', cancelledAt: record.cancelledAt || '', confirmedBy: record.confirmedBy || '', notes: record.adminNotes || '',
+  refundStatus: record.refundStatus || '', refundedAt: record.refundedAt || '', paidAt: record.paidAt || '', cancelledAt: record.cancelledAt || '', confirmedBy: record.confirmedBy || '', notes: record.adminNotes || '',
 });
 
 async function transactions() {
@@ -44,7 +45,11 @@ async function transactions() {
     ...common(o), type: 'Shop', purpose: `${o.quantity || 1} x ${o.productName || 'Product'}`,
     payer: o.customerName || o.studentName || '', email: o.customerEmail || o.studentEmail || '', studentId: o.studentId || '', phone: o.customerPhone || o.phone || '',
   }));
-  return [...fees, ...orders].sort(newest);
+  const donations = (await store.all('donations')).map((d) => ({
+    ...common(d), type: 'Donation', purpose: d.frequency === 'once' ? 'Donation' : `Donation (${d.frequency})`,
+    payer: d.customerName || '', email: d.customerEmail || '', studentId: '', phone: d.customerPhone || '',
+  }));
+  return [...fees, ...orders, ...donations].sort(newest);
 }
 
 /** +232XXXXXXXX from the ways people usually type a Sierra Leone number. */
@@ -57,6 +62,58 @@ export function normalisePhone(value) {
 }
 
 const OPEN = ['sending', 'unconfirmed'];
+const SOURCES = { donation: 'donations', shop: 'orders', fee: 'formFees' };
+
+/** What has been donated, refunded and withdrawn, with a line for every movement. */
+export async function donationFunds() {
+  const donations = await store.all('donations');
+  const payouts = (await store.all('payouts')).filter((p) => p.fund === 'donations');
+  const received = donations.filter((d) => ['paid', 'refunded'].includes(d.status));
+  const sum = (list) => Math.round(list.reduce((total, item) => total + Number(item.amount), 0) * 100) / 100;
+  const refunded = received.filter((d) => d.status === 'refunded');
+  const withdrawals = payouts.filter((p) => p.purpose !== 'refund');
+  const live = (list) => list.filter((p) => p.status !== 'failed');
+  const pendingRefunds = live(payouts.filter((p) => p.purpose === 'refund' && p.status !== 'completed'));
+  const ledger = [
+    ...received.map((d) => ({ id: `in-${d._id}`, date: d.paidAt || d.createdAt, type: 'Donation received', detail: `${d.customerName} · ${d.receipt}`, amount: d.amount, status: 'successful' })),
+    ...refunded.map((d) => ({ id: `re-${d._id}`, date: d.refundedAt || d.createdAt, type: 'Refund', detail: `${d.customerName} · ${d.receipt}${d.refundNote ? ` · ${d.refundNote}` : ''}`, amount: -d.amount, status: 'completed' })),
+    ...withdrawals.map((p) => ({ id: `out-${p._id}`, date: p.createdAt, type: 'Withdrawal', detail: `${p.accountName} · ${p.phone} · by ${p.requestedBy}`, amount: p.status === 'failed' ? 0 : -p.amount, status: p.status })),
+  ].sort((a, b) => new Date(a.date) - new Date(b.date));
+  let balance = 0;
+  for (const entry of ledger) { balance = Math.round((balance + entry.amount) * 100) / 100; entry.balance = balance; }
+  const totals = { received: sum(received), refunded: sum(refunded), withdrawn: sum(live(withdrawals)), reserved: sum(pendingRefunds) };
+  return {
+    ledger: ledger.reverse(),
+    withdrawals: withdrawals.sort(newest),
+    totals: { ...totals, available: Math.round((totals.received - totals.refunded - totals.withdrawn - totals.reserved) * 100) / 100 },
+  };
+}
+
+/** Marks the original payment once its refund has really happened (or failed). */
+async function settleRefund(payout) {
+  if (payout?.purpose !== 'refund') return payout;
+  const { collection, id } = payout.refundOf;
+  const record = await store.get(collection, id);
+  if (!record || record.status === 'refunded') return payout;
+  if (payout.status === 'completed') await markRefunded(collection, record, payout.requestedBy, payout.note);
+  else if (payout.status === 'failed') await store.update(collection, id, { refundStatus: 'failed' });
+  return payout;
+}
+
+async function markRefunded(collection, record, by, note = '') {
+  const done = await store.transition(collection, record._id, record.status, {
+    status: 'refunded', refundStatus: 'completed', refundedAt: new Date().toISOString(), refundedBy: by, refundNote: note,
+  });
+  if (!done) return;
+  // Stock returns to the shop, and a refunded recurring donation stops its reminders.
+  if (collection === 'orders') await releaseStock(done);
+  if (collection === 'donations') await store.update(collection, done._id, { recurringStopped: true });
+  const to = done.studentEmail || done.customerEmail;
+  if (to) {
+    sendEmail({ to, subject: `CUAITS refund ${done.receipt || ''}`.trim(), paragraphs: [`Hello ${done.studentName || done.customerName || ''},`, `Your payment of SLE ${Number(done.amount).toLocaleString('en-US')} has been refunded.`] })
+      .catch((error) => console.error('Refund email failed:', error.message));
+  }
+}
 
 /** Sends (or safely re-sends, with the same idempotency key) one withdrawal. */
 async function send(payout) {
@@ -65,14 +122,14 @@ async function send(payout) {
       amountMinor: toMinorUnits(payout.amount), providerId: payout.provider, phoneNumber: payout.phone,
       idempotencyKey: payout.requestId, metadata: { payoutId: payout._id },
     });
-    return store.update('payouts', payout._id, { status: result.status || 'pending', monimeId: result.id || '', failureReason: result.failureDetail?.message || result.failureDetail?.code || '' });
+    return settleRefund(await store.update('payouts', payout._id, { status: result.status || 'pending', monimeId: result.id || '', failureReason: result.failureDetail?.message || result.failureDetail?.code || '' }));
   } catch (error) {
     // A clear refusal means nothing was sent. Anything else is unknown and must not be assumed to have failed.
     const refused = error.status >= 400 && error.status < 500 && ![408, 409, 429].includes(error.status);
-    return store.update('payouts', payout._id, {
+    return settleRefund(await store.update('payouts', payout._id, {
       status: refused ? 'failed' : 'unconfirmed',
       failureReason: refused ? error.message : 'Monime did not confirm this request. Check your Monime dashboard, then use "Check again".',
-    });
+    }));
   }
 }
 
@@ -80,7 +137,7 @@ async function refresh(payout) {
   if (!payout.monimeId || ['completed', 'failed'].includes(payout.status)) return payout;
   const result = await getPayout(payout.monimeId).catch(() => null);
   if (!result?.status || result.status === payout.status) return payout;
-  return store.update('payouts', payout._id, { status: result.status, failureReason: result.failureDetail?.message || result.failureDetail?.code || '' });
+  return settleRefund(await store.update('payouts', payout._id, { status: result.status, failureReason: result.failureDetail?.message || result.failureDetail?.code || '' }));
 }
 
 export default function paymentRoutes() {
@@ -126,7 +183,7 @@ export default function paymentRoutes() {
   let queue = Promise.resolve(); // One withdrawal is handled at a time.
   router.post('/payouts', auth, superAdminOnly, withdrawLimit, validate(z.object({
     accountId: text(80), amount: z.coerce.number().min(1, 'The smallest withdrawal is SLE 1.').max(1e7),
-    password: z.string().min(1, 'Enter your password.').max(200), requestId: z.uuid(),
+    password: z.string().min(1, 'Enter your password.').max(200), requestId: z.uuid(), fund: z.enum(['general', 'donations']).default('general'),
   })), handle(async (req, res) => {
     const task = queue.then(async () => {
       const { accountId, password, requestId } = req.body;
@@ -140,13 +197,57 @@ export default function paymentRoutes() {
       if (payouts.some((p) => OPEN.includes(p.status))) return res.status(409).json({ message: 'An earlier withdrawal is not confirmed yet. Check it first.' });
       const balance = await getBalance().catch(() => null);
       if (balance !== null && amount > balance) return res.status(400).json({ message: `The Monime balance is only SLE ${balance.toLocaleString('en-US')}.` });
+      if (req.body.fund === 'donations') {
+        const { totals } = await donationFunds();
+        if (amount > totals.available) return res.status(400).json({ message: `Only SLE ${totals.available.toLocaleString('en-US')} of donations is available.` });
+      }
       const saved = await store.insert('payouts', {
         requestId, amount, currency: 'SLE', provider: account.provider, providerName: PROVIDERS[account.provider],
-        phone: account.phone, accountName: account.name, status: 'sending', monimeId: '', failureReason: '', requestedBy: req.admin.name,
+        fund: req.body.fund, purpose: 'withdrawal', phone: account.phone, accountName: account.name, status: 'sending', monimeId: '', failureReason: '', requestedBy: req.admin.name,
       });
       const data = await send(saved);
       await notify({ audience: 'admins', type: 'payment', title: `Withdrawal ${data.status}`, body: `${req.admin.name} requested SLE ${amount.toLocaleString('en-US')} to ${account.phone}.`, href: '/admin/payments', refId: data._id });
       return res.status(201).json({ data });
+    });
+    queue = task.catch(() => {});
+    await task;
+  }));
+
+  router.post('/refunds', auth, superAdminOnly, withdrawLimit, validate(z.object({
+    source: z.enum(Object.keys(SOURCES)), id: text(80), method: z.enum(['mobile-money', 'manual']), provider: z.enum(Object.keys(PROVIDERS)).optional(),
+    phone: z.string().max(20).optional(), note: z.string().trim().max(300).optional(), password: z.string().min(1, 'Enter your password.').max(200), requestId: z.uuid(),
+  })), handle(async (req, res) => {
+    const task = queue.then(async () => {
+      const { source, id, method, provider, password, requestId, note = '' } = req.body;
+      if (!(await bcrypt.compare(password, req.admin.password))) return res.status(400).json({ message: 'Your password is not correct.' });
+      const collection = SOURCES[source];
+      const record = await store.get(collection, id);
+      if (!record) return res.status(404).json({ message: 'Payment not found.' });
+      if (!['paid', 'fulfilled'].includes(record.status)) return res.status(400).json({ message: 'Only a successful payment can be refunded.' });
+      const payouts = await store.all('payouts');
+      if (record.refundStatus === 'pending' || payouts.some((p) => p.refundOf?.id === id && p.status !== 'failed')) {
+        return res.status(409).json({ message: 'A refund for this payment is already in progress.' });
+      }
+      if (method === 'manual') {
+        if (!note) return res.status(400).json({ message: 'Say how the money was returned.' });
+        await markRefunded(collection, record, req.admin.name, note);
+        return res.status(201).json({ status: 'completed' });
+      }
+      const phone = normalisePhone(req.body.phone);
+      if (!provider || !phone) return res.status(400).json({ message: 'Enter the mobile money number to refund.' });
+      if (!monimeReady()) return res.status(503).json({ message: 'Monime is not configured.' });
+      if (payouts.some((p) => OPEN.includes(p.status))) return res.status(409).json({ message: 'An earlier withdrawal or refund is not confirmed yet. Check it first.' });
+      const amount = Number(record.amount);
+      const balance = await getBalance().catch(() => null);
+      if (balance !== null && amount > balance) return res.status(400).json({ message: `The Monime balance is only SLE ${balance.toLocaleString('en-US')}.` });
+      const payout = await store.insert('payouts', {
+        requestId, amount, currency: 'SLE', provider, providerName: PROVIDERS[provider], phone, note,
+        accountName: record.studentName || record.customerName || 'Refund', status: 'sending', monimeId: '', failureReason: '', requestedBy: req.admin.name,
+        purpose: 'refund', fund: source === 'donation' ? 'donations' : 'general', refundOf: { collection, id },
+      });
+      await store.update(collection, id, { refundStatus: 'pending' });
+      const data = await send(payout);
+      return res.status(201).json({ status: data.status, message: data.failureReason });
     });
     queue = task.catch(() => {});
     await task;

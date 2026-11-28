@@ -185,6 +185,7 @@ export function useFormValidation() {
     observer.observe(document.body, { childList: true, subtree: true });
 
     const onSubmit = (event) => {
+      if (event.target.dataset.skipValidation) return;
       const invalid = validateForm(event.target);
       if (!invalid) return;
       // Stopping here (before React receives the event) keeps the form's submit handler from running.

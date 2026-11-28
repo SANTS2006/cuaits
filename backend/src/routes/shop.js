@@ -130,6 +130,7 @@ export default function shopRoutes() {
     if (!order) return res.status(404).json({ message: 'Order not found.' });
     const { status, adminNotes } = req.body;
     const by = req.admin.name || req.admin.email;
+    if (status === 'refunded' && order.status !== 'refunded') return res.status(400).json({ message: 'Use the Refund button so the money is returned and recorded.' });
     if (status && status !== order.status) {
       if (!MOVES[order.status]?.includes(status)) return res.status(400).json({ message: `A ${order.status} order cannot be marked ${status}.` });
       const from = order.status;

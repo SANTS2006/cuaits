@@ -52,6 +52,24 @@ export const memberAuth = async (req, res, next) => {
   } catch (error) { return next(error); }
 };
 
+/** An active member has paid, registered and been issued an ID card. */
+export const isActiveMember = (student) => student.membershipStatus === 'active' && Boolean(student.memberNumber);
+
+/** Executives and active members only. */
+export const activeMember = async (req, res, next) => {
+  try {
+    const session = await readSession(req);
+    if (!session) return res.status(401).json({ message: 'Sign in to continue.' });
+    if (session.type !== 'admin' && !isActiveMember(session.account)) {
+      return res.status(403).json({ code: 'membership-required', message: 'This is available to active CUAITS members only.' });
+    }
+    req.account = session.account;
+    req.accountType = session.type;
+    if (session.type === 'admin') req.admin = session.account;
+    return next();
+  } catch (error) { return next(error); }
+};
+
 /** Voting is open to students and executives. */
 export const voterAuth = async (req, res, next) => {
   try {

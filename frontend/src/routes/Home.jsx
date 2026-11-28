@@ -1,3 +1,6 @@
+import { PageSections } from "../components/PageSections";
+import { RecentArticles } from "./Blog";
+import { HomeDonations } from "./Donate";
 import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { FaInfoCircle, FaUsers, FaBullhorn, FaCalendarAlt, FaArrowRight, FaEnvelope, FaExclamationCircle } from "../lib/icons";
@@ -51,6 +54,7 @@ export default function Home() {
   return (
     <>
       <HomeHero />
+      <PageSections position="top" />
 
       <main>
         {/* ── Explore cards ── */}
@@ -136,7 +140,11 @@ export default function Home() {
           </div>
         </section>
 
+        <RecentArticles />
+
         <LiveHighlights />
+
+        <HomeDonations />
 
         {/* ── Group photo section ── */}
         <section className="container py-5">

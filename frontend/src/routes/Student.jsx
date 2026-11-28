@@ -1,3 +1,5 @@
+import { FileQuestion, MessagesSquare } from "lucide-react";
+import { WebsiteLink } from "../components/ConsoleParts";
 import { Card } from "../components/UI";
 import { DEPARTMENT } from "../lib/constants";
 import { EmailCard, ProfilePictureCard } from "../components/AccountCards";
@@ -100,6 +102,9 @@ const sidebarNav = [
   { to: "/dashboard/events", label: "Events", icon: <FaCalendarAlt />, key: "events" },
   { to: "/dashboard/notifications", label: "Notifications", icon: <FaBell />, key: "notifications", badgeFrom: "notifications" },
   { to: "/dashboard/elections", label: "Elections", icon: <FaVoteYea />, key: "elections" },
+  { section: "Learning" },
+  { to: "/dashboard/past-questions", label: "Past questions", icon: <FileQuestion size="1em" />, key: "past-questions" },
+  { to: "/dashboard/community", label: "Community", icon: <MessagesSquare size="1em" />, key: "community" },
   { section: "Services" },
   { to: "/dashboard/membership", label: "Membership", icon: <FaIdCard />, key: "membership" },
   { to: "/dashboard/complaints", label: "My complaints", icon: <FaExclamationTriangle />, key: "complaints", badgeFrom: "complaints" },
@@ -170,6 +175,7 @@ export function StudentLayout() {
           </button>
           <TopbarLogo to="/dashboard" />
           <div className="admin-v2-topbar-spacer" />
+          <WebsiteLink />
           <ThemeToggle />
           <NotificationBell />
           <div className="admin-v2-avatar-menu" ref={avatarRef}>

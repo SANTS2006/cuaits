@@ -1,3 +1,4 @@
+import { RefundDialog } from "../components/RefundDialog";
 /** Payments and funds: every transaction through Monime, and withdrawals to mobile money. */
 import { useCallback, useEffect, useState } from "react";
 import { ArrowDownToLine, Banknote, Clock, Plus, RefreshCw, Trash2, Wallet } from "lucide-react";
@@ -29,7 +30,7 @@ const PAYOUT_FIELDS = [
   { label: "Monime ID", get: (r) => r.monimeId }, { label: "Reason", get: (r) => r.failureReason },
 ];
 
-function WithdrawForm({ accounts, balance, onDone }) {
+export function WithdrawForm({ accounts, balance, onDone, fund = "general" }) {
   const toast = useToast();
   const confirm = useConfirm();
   const [form, setForm] = useState({ accountId: accounts[0]?._id || "", amount: "", password: "" });
@@ -43,7 +44,7 @@ function WithdrawForm({ accounts, balance, onDone }) {
     if (!(await confirm({ title: "Send this withdrawal?", message: `${money(form.amount)} will be sent to ${account.name} (${account.phone}). Check the number carefully: sent money cannot be taken back here.`, confirmLabel: "Withdraw", danger: false }))) return;
     setBusy(true);
     try {
-      const { data } = await post("/payouts", { ...form, amount: Number(form.amount), requestId });
+      const { data } = await post("/payouts", { ...form, amount: Number(form.amount), requestId, fund });
       if (data.status === "failed") toast.error(data.failureReason || "Monime refused the withdrawal.");
       else if (data.status === "unconfirmed") toast.error(data.failureReason);
       else toast.success("Withdrawal sent to Monime", `Status: ${data.status}`);
@@ -74,6 +75,7 @@ export default function AdminPayments() {
   const [tab, setTab] = useState("payments");
   const [outcome, setOutcome] = useState("all");
   const [selected, setSelected] = useState(null);
+  const [refunding, setRefunding] = useState(null);
   const [modal, setModal] = useState("");
   const [number, setNumber] = useState({ name: "", provider: "m17", phone: "" });
   const [busy, setBusy] = useState("");
@@ -189,8 +191,20 @@ export default function AdminPayments() {
           empty={<EmptyState title="No withdrawals yet" description="Withdrawals you make are listed here." />} />
       )}
 
+      <RefundDialog target={refunding} onClose={() => setRefunding(null)} onDone={load} />
       <Modal open={Boolean(selected)} onClose={() => setSelected(null)} title="Payment details" size="lg">
-        {selected && <div className="student-details"><dl>{details.map(([label, value]) => <div key={label}><dt>{label}</dt><dd className={value ? "" : "is-empty"}>{value || "Not provided"}</dd></div>)}</dl></div>}
+        {selected && (
+          <div className="student-details">
+            <dl>{details.map(([label, value]) => <div key={label}><dt>{label}</dt><dd className={value ? "" : "is-empty"}>{value || "Not provided"}</dd></div>)}</dl>
+            {selected.outcome === "successful" && canWithdraw && (
+              <div><Button variant="danger" disabled={selected.refundStatus === "pending"} onClick={() => {
+                const source = selected.type === "Shop" ? "shop" : selected.type === "Donation" ? "donation" : "fee";
+                setRefunding({ source, id: selected.id, amount: selected.amount, name: selected.payer, phone: selected.phone });
+                setSelected(null);
+              }}>{selected.refundStatus === "pending" ? "Refund pending" : "Refund"}</Button></div>
+            )}
+          </div>
+        )}
       </Modal>
       <Modal open={modal === "number"} onClose={() => setModal("")} title="Add a mobile money number">
         <form onSubmit={addNumber} className="stack-form">

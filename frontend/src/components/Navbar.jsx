@@ -1,6 +1,7 @@
+import { CircleUserRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
-import { FaBars, FaEnvelope, FaPhoneAlt, FaRegEnvelope, FaSignInAlt, FaThLarge, FaTimes } from "../lib/icons";
+import { FaBars, FaEnvelope, FaPhoneAlt, FaRegEnvelope, FaSignInAlt, FaTimes } from "../lib/icons";
 import { FaFacebookF, FaInstagram, FaLinkedinIn, FaTiktok, FaWhatsapp, FaYoutube } from "react-icons/fa";
 import { FaXTwitter } from "react-icons/fa6";
 import { ThemeToggle } from "../lib/theme";
@@ -15,7 +16,9 @@ const LINKS = [
   { to: "/leadership", label: "Leadership" },
   { to: "/announcements", label: "Announcements", count: "announcements" },
   { to: "/events", label: "Events", count: "events" },
+  { to: "/blog", label: "Blog" },
   { to: "/shop", label: "Shop" },
+  { to: "/donate", label: "Donate" },
   { to: "/contact", label: "Contact" },
 ];
 
@@ -68,7 +71,7 @@ export default function Navbar() {
   ));
   const dashboard = role === "admin" ? "/admin" : "/dashboard";
   const account = role
-    ? <Link to={dashboard} className="site-nav-btn site-nav-btn-login"><FaThLarge size={14} /><span>Dashboard</span></Link>
+    ? <Link to={dashboard} className="site-nav-btn site-nav-btn-login"><CircleUserRound size={16} /><span>Account</span></Link>
     : <Link to="/login" className="site-nav-btn site-nav-btn-login"><FaSignInAlt size={14} /><span>Login</span></Link>;
 
   return (

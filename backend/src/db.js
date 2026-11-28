@@ -10,7 +10,7 @@ export const collections = [
   'admins', 'students', 'announcements', 'events', 'leadership', 'complaints', 'contactMessages',
   'memberships', 'subscribers', 'galleryImages', 'eventRsvps', 'products', 'orders', 'formFees',
   'verifiedStudents', 'emailCodes', 'passwordResets', 'notifications', 'contributions', 'records',
-  'formDefinitions', 'siteSettings', 'auditLogs', 'elections', 'votes', 'programs', 'emailChanges', 'payouts', 'payoutAccounts',
+  'formDefinitions', 'siteSettings', 'auditLogs', 'elections', 'votes', 'programs', 'emailChanges', 'payouts', 'payoutAccounts', 'blogs', 'pageContent', 'courses', 'pastPapers', 'communityRoom', 'communityKeys', 'communityMessages', 'communityFiles', 'communityBans', 'donations',
 ];
 
 /** Unique JSON fields per collection (case-insensitive; blank values are ignored). */
@@ -18,6 +18,9 @@ const uniqueFields = {
   admins: ['email'],
   students: ['email', 'studentId', 'memberNumber', 'formNumber'],
   payouts: ['requestId'],
+  communityRoom: ['name'],
+  communityKeys: ['userId'],
+  pageContent: ['page'],
   verifiedStudents: ['email'],
   subscribers: ['email'],
   programs: ['name'],

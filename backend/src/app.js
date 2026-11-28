@@ -12,6 +12,10 @@ import { appUrl } from './lib/mailer.js';
 import electionRoutes from './routes/elections.js';
 import accountRoutes from './routes/accounts.js';
 import paymentRoutes from './routes/payments.js';
+import publishingRoutes from './routes/publishing.js';
+import learningRoutes from './routes/learning.js';
+import communityRoutes from './routes/community.js';
+import donationRoutes from './routes/donations.js';
 import auditRoutes, { auditTrail } from './services/audit.js';
 import authRoutes from './routes/auth.js';
 import contentRoutes from './routes/content.js';
@@ -44,7 +48,7 @@ app.use(helmet({
       imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
       mediaSrc: ["'self'", 'blob:', 'https:'],
       connectSrc: ["'self'", 'https://accounts.google.com/gsi/'],
-      frameSrc: ['https://accounts.google.com/gsi/', 'https://www.google.com'],
+      frameSrc: ['https://accounts.google.com/gsi/', 'https://www.google.com', 'https://www.youtube-nocookie.com'],
       upgradeInsecureRequests: isProd ? [] : null,
     },
   },
@@ -53,14 +57,16 @@ app.use(helmet({
   referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
   hsts: isProd ? { maxAge: 31536000, includeSubDomains: true } : false,
 }));
-app.use((req, res, next) => { res.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()'); next(); });
+app.use((req, res, next) => { res.set('Permissions-Policy', 'camera=(), microphone=(self), geolocation=()'); next(); });
 
 const allowedOrigins = (process.env.CORS_ORIGIN || (isProd ? 'https://cuaits.onrender.com' : 'https://cuaits.onrender.com,http://localhost:5173')).split(',').map((o) => o.trim()).filter(Boolean);
 app.use('/api', cors({ origin: allowedOrigins }));
 
 // Only the path is logged: query strings can carry private checkout keys.
 morgan.token('path', (req) => (req.originalUrl || req.url).split('?')[0]);
-if (process.env.NODE_ENV !== 'test') app.use(morgan(':remote-addr :method :path :status :response-time ms'));
+// Complaint submissions are not logged, so an anonymous one cannot be traced to an address.
+const privateRequest = (req) => req.method === 'POST' && /\/complaints\/?$/.test((req.originalUrl || req.url).split('?')[0]);
+if (process.env.NODE_ENV !== 'test') app.use(morgan(':remote-addr :method :path :status :response-time ms', { skip: privateRequest }));
 
 app.use('/api', rateLimit({ windowMs: 15 * 60 * 1000, max: 5000, standardHeaders: true, legacyHeaders: false, message: { message: 'Too many requests. Try again shortly.' } }));
 
@@ -87,6 +93,10 @@ app.use('/api/v1', auditRoutes());
 app.use('/api/v1', electionRoutes());
 app.use('/api/v1', accountRoutes());
 app.use('/api/v1', paymentRoutes());
+app.use('/api/v1', publishingRoutes());
+app.use('/api/v1', learningRoutes());
+app.use('/api/v1', communityRoutes());
+app.use('/api/v1', donationRoutes());
 app.use('/api/v1/auth', authRoutes({ studentView, notify }));
 app.use('/api/v1/notifications', notificationRoutes());
 app.use('/api/v1', contentRoutes());
@@ -97,7 +107,7 @@ app.use('/api', (req, res) => res.status(404).json({ message: 'Not found.' }));
 
 app.use(siteRoutes({ appUrl }));
 // Monime sends the browser back to success and cancel pages with a form POST. Reload them as a GET.
-app.post(/^\/(?:payment|dashboard|shop)(?:\/|$)/, (req, res) => res.redirect(303, /^\/(?![/\\])/.test(req.originalUrl) ? req.originalUrl : '/'));
+app.post(/^\/(?:payment|dashboard|shop|donate|admin)(?:\/|$)/, (req, res) => res.redirect(303, /^\/(?![/\\])/.test(req.originalUrl) ? req.originalUrl : '/'));
 if (existsSync(clientDir)) {
   // The built frontend is served by this server (single-service deployment).
   app.use('/assets', express.static(join(clientDir, 'assets'), { immutable: true, maxAge: '1y', fallthrough: false }));

@@ -209,16 +209,31 @@ export default function contentRoutes() {
 
   /* ---------- Complaints: `response` is visible to the student, `adminNotes` never is ---------- */
   const studentComplaint = ({ adminNotes, handledBy, ...complaint }) => complaint;
-  router.post('/complaints', publicLimit(10), studentAuth, validate(z.object({ category: text(100), message: text(5000), departmentLevel: z.string().max(100).optional(), website: z.string().optional() })), handle(async (req, res) => {
+  const signedIn = handle(async (req, res, next) => {
+    const session = await readSession(req);
+    if (!session) return res.status(401).json({ message: 'Sign in to send a complaint.' });
+    req.account = session.account;
+    req.accountType = session.type;
+    return next();
+  });
+  router.post('/complaints', publicLimit(10), signedIn, validate(z.object({
+    category: text(100), message: text(5000), departmentLevel: z.string().max(100).optional(), website: z.string().optional(), anonymous: z.boolean().optional(),
+  })), handle(async (req, res) => {
     if (req.body.website) return res.status(201).json({ data: {} });
+    const anonymous = Boolean(req.body.anonymous);
+    res.locals.anonymous = anonymous; // Keeps the sender out of the audit trail.
+    const who = anonymous
+      ? { studentName: 'Anonymous', studentId: '', studentRef: '', departmentLevel: '' }
+      : {
+        studentName: req.account.fullName || req.account.name, studentId: req.account.studentId || '',
+        studentRef: req.accountType === 'student' ? req.account._id : '', departmentLevel: req.body.departmentLevel || req.account.departmentLevel || '',
+      };
     const data = await store.insert('complaints', {
-      studentName: req.student.fullName, studentId: req.student.studentId, studentRef: req.student._id,
-      departmentLevel: req.body.departmentLevel || req.student.departmentLevel || '',
-      category: req.body.category, message: req.body.message,
+      ...who, anonymous, category: req.body.category, message: req.body.message,
       status: 'open', response: '', adminNotes: '', submittedAt: new Date().toISOString(),
     });
     await notify({ audience: 'admins', type: 'complaint', title: 'New complaint', body: `${data.studentName}: ${data.category}`, href: '/admin/complaints', refId: data._id });
-    res.status(201).json({ data: studentComplaint(data) });
+    res.status(201).json({ data: anonymous ? { anonymous: true } : studentComplaint(data) });
   }));
   router.get('/complaints', auth, handle(async (req, res) => res.json({ data: (await store.all('complaints')).sort(newest('submittedAt')) })));
   router.patch('/complaints/:id', auth, validate(z.object({
@@ -230,7 +245,7 @@ export default function contentRoutes() {
     if (!before) return notFound(res);
     const data = await store.update('complaints', before._id, { ...req.body, handledBy: req.admin.name });
     const replied = data.response && data.response !== before.response;
-    if (replied || data.status !== before.status) {
+    if (data.studentRef && (replied || data.status !== before.status)) {
       await notify({ audience: 'selected', recipients: [data.studentRef], type: 'complaint', title: replied ? 'Reply to your complaint' : `Complaint ${data.status}`, body: replied ? data.response : `Your ${data.category} complaint is now ${data.status}.`, href: '/dashboard/complaints', refId: data._id, email: true });
     }
     res.json({ data });

@@ -3,6 +3,7 @@ import app from './app.js';
 import { ensureSchema } from './db.js';
 import { store } from './store.js';
 import { saveAdmin } from './bootstrap.js';
+const { sendDonationReminders } = await import('./routes/donations.js');
 import { reconcilePendingPayments } from './services/payments.js';
 import { objectStorageReady } from './services/storage.js';
 
@@ -23,6 +24,11 @@ if (!(await store.all('admins')).length) {
     .then((admin) => console.log(`Created the first executive account: ${admin.email}`))
     .catch((error) => console.warn(`No executive account yet. ${error.message}`));
 }
+
+// Monthly and yearly donors are emailed when their next donation is due.
+const remind = () => sendDonationReminders().catch((error) => console.error('Donation reminders failed:', error.message));
+setTimeout(remind, 60 * 1000).unref();
+setInterval(remind, 6 * 60 * 60 * 1000).unref();
 
 // Catches payments whose webhook or return redirect never arrived.
 setInterval(() => reconcilePendingPayments().catch((error) => console.error('Payment check failed:', error.message)), 5 * 60 * 1000).unref();

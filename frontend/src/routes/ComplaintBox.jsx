@@ -2,8 +2,8 @@ import { DEPARTMENT } from "../lib/constants";
 import { useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { FaCheckCircle, FaEyeSlash, FaGraduationCap, FaHandsHelping, FaPaperPlane, FaShieldAlt, FaBuilding, FaExclamationCircle, FaEllipsisH, FaReply } from "../lib/icons";
-import { studentApi } from "../lib/api";
-import { getToken, getUser } from "../lib/session";
+import { api } from "../lib/api";
+import { anyToken, getRole, getUser } from "../lib/session";
 import { useSeo } from "../lib/seo";
 import { Button, Input, Textarea } from "../components/UI";
 import { PageHero } from "./Public";
@@ -16,19 +16,21 @@ const MAX = 5000;
 
 export default function ComplaintBox() {
   useSeo({ title: "Complaint Box", description: "Send a concern securely to the CUAITS executive team." });
-  const student = getUser("student");
-  const empty = { category: "Academic", message: "", departmentLevel: student?.departmentLevel || DEPARTMENT, website: "" };
+  const role = getRole();
+  const account = getUser() || {};
+  const student = { ...account, fullName: account.fullName || account.name };
+  const empty = { category: "Academic", message: "", departmentLevel: student?.departmentLevel || DEPARTMENT, website: "", anonymous: false };
   const [form, setForm] = useState(empty);
   const [state, setState] = useState({ busy: false, error: "", sent: false });
 
-  if (!getToken("student") || !student) return <Navigate to="/login?next=/complaint-box" replace />;
+  if (!anyToken()) return <Navigate to="/login?next=%2Fcomplaint-box" replace />;
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
   const submit = async (event) => {
     event.preventDefault();
     setState({ busy: true, error: "", sent: false });
     try {
-      await studentApi("/complaints", { method: "POST", body: JSON.stringify(form) });
+      await api("/complaints", { method: "POST", body: JSON.stringify(form) });
       setForm(empty);
       setState({ busy: false, error: "", sent: true });
     } catch (err) {
@@ -50,7 +52,7 @@ export default function ComplaintBox() {
               <li><FaEyeSlash aria-hidden="true" /><span><strong>Handled with care</strong>It is never published on the website.</span></li>
               <li><FaReply aria-hidden="true" /><span><strong>Tracked</strong>Follow its status and replies from your dashboard.</span></li>
             </ul>
-            <Link to="/dashboard/complaints">View my complaints</Link>
+            {role === "student" && <Link to="/dashboard/complaints">View my complaints</Link>}
           </aside>
           {state.sent ? (
             <div className="register-card is-done">
@@ -62,9 +64,13 @@ export default function ComplaintBox() {
           ) : (
             <form className="complaint-card stack-form" onSubmit={submit}>
               <div className="complaint-who">
-                <span>{(student.fullName || "S").charAt(0)}</span>
-                <div><strong>{student.fullName}</strong><small>{student.studentId}</small></div>
+                <span>{form.anonymous ? "?" : (student.fullName || "S").charAt(0)}</span>
+                <div><strong>{form.anonymous ? "Anonymous" : student.fullName}</strong><small>{form.anonymous ? "Your name and details will not be sent with this complaint." : student.studentId || student.email}</small></div>
               </div>
+              <label className="switch-row anonymous-switch">
+                <input type="checkbox" checked={form.anonymous} onChange={(e) => setForm((f) => ({ ...f, anonymous: e.target.checked }))} />
+                <span><strong>Send anonymously</strong> The executives will not see who sent it. You will not be able to follow it up or receive a reply, so avoid details that identify you.</span>
+              </label>
               {state.error && <p className="form-alert" role="alert">{state.error}</p>}
               <fieldset>
                 <legend>What is it about?</legend>
@@ -78,7 +84,7 @@ export default function ComplaintBox() {
                 </div>
               </fieldset>
               <input className="d-none" tabIndex="-1" autoComplete="off" aria-hidden="true" value={form.website} onChange={set("website")} />
-              <Input id="c-level" label="Department and level (optional)" maxLength={100} value={form.departmentLevel} onChange={set("departmentLevel")} />
+              {!form.anonymous && <Input id="c-level" label="Department and level (optional)" maxLength={100} value={form.departmentLevel} onChange={set("departmentLevel")} />}
               <div>
                 <Textarea id="c-message" label="Your complaint" rows={7} required minLength={10} maxLength={MAX} value={form.message} onChange={set("message")} />
                 <small className="char-count">{form.message.length} / {MAX}</small>
