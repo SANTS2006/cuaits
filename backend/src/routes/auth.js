@@ -6,7 +6,8 @@ import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from 
 import { z } from 'zod';
 import { store } from '../store.js';
 import { receiveFile, removeFile, saveFile } from '../services/storage.js';
-import { PROGRAM_MESSAGE, activePrograms } from '../services/definitions.js';
+import { PROGRAM_MESSAGE, activePrograms, registerProgram } from '../services/definitions.js';
+import { memberRecordFor } from '../lib/memberRecord.js';
 import { googleReady, verifyGoogleCredential } from '../googleAuth.js';
 import { appUrl, sendEmail } from '../lib/mailer.js';
 import { EMAIL_RULE_MESSAGE, handle, isUniversityEmail, optionalPhone, phoneNumber, strongPassword, text, universityEmail, validate } from '../lib/validation.js';
@@ -42,6 +43,14 @@ const adminView = (admin) => ({
 
 export default function authRoutes({ studentView, notify }) {
   const router = Router();
+  const level = z.enum(['1', '2', '3', '4'], { error: 'Choose your level.' });
+  const programName = z.string().trim().min(2, 'Enter your program.').max(150).regex(/\p{L}{2}/u, 'Enter the name of your program.');
+  /** Adds a newly typed program and lets the executives know, so they can tidy or hide it. */
+  const useProgram = async (typed, who) => {
+    const { name, added } = await registerProgram(typed, who);
+    if (added) await notify?.({ audience: 'admins', type: 'account', title: 'New program added', body: `${who} added “${name}” to the programs list.`, href: '/admin/programs' });
+    return name;
+  };
 
   router.get('/config', (req, res) => res.json({ googleClientId: process.env.GOOGLE_CLIENT_ID || '' }));
 
@@ -207,11 +216,13 @@ export default function authRoutes({ studentView, notify }) {
     ...studentView(s), createdAt: s.createdAt, authProvider: s.authProvider || 'password',
     emailVerifiedAt: s.emailVerifiedAt || null, termsAcceptedAt: s.termsAcceptedAt || null,
   });
+  router.get('/admin/member', auth, handle(async (req, res) => res.json({ student: ownView(await memberRecordFor(req.admin)) })));
   router.get('/student/me', studentAuth, (req, res) => res.json({ student: ownView(req.student) }));
   router.patch('/admin/me', auth, receiveFile('photo', { kinds: ['image'], maxMb: 5 }), validate(z.object({
     name: text(100), studentId: z.string().trim().max(100).optional(), phone: optionalPhone, removePhoto: z.enum(['true']).optional(),
+    programme: programName.optional(), level: level.optional(),
   })), handle(async (req, res) => {
-    const { removePhoto, ...patch } = req.body;
+    const { removePhoto, programme, level: chosenLevel, ...patch } = req.body;
     const previous = req.admin.photo || '';
     if (req.file) patch.photo = await saveFile('profiles', req.file.buffer, req.fileType);
     else if (removePhoto) patch.photo = '';
@@ -219,31 +230,46 @@ export default function authRoutes({ studentView, notify }) {
     if (patch.photo !== undefined && previous.startsWith('/uploads/profiles/')) {
       await removeFile(previous).catch((error) => console.error('Old profile picture was not deleted:', error.message));
     }
+    const record = programme || chosenLevel
+      ? await memberRecordFor(updated)
+      : (await store.all('students')).find((s) => String(s.email).toLowerCase() === String(updated.email).toLowerCase());
+    // Once the membership form is submitted, those details are changed through membership instead.
+    if (record && !record.registrationCompletedAt && !record.memberNumber) {
+      const own = { fullName: updated.name, phone: updated.phone || record.phone || '' };
+      const wanted = String(updated.studentId || '').toLowerCase();
+      if (wanted && !(await store.find('students', (s) => s._id !== record._id && String(s.studentId || '').toLowerCase() === wanted))) own.studentId = updated.studentId;
+      if (programme) own.programme = await useProgram(programme, updated.name);
+      if (chosenLevel) own.level = chosenLevel;
+      await store.update('students', record._id, own);
+    }
     res.json({ admin: adminView(updated) });
   }));
   // Sessions are stateless; this records the sign-out in the audit log.
   router.post('/signout', (req, res) => res.status(204).end());
   router.post('/student/complete-profile', studentAuth, validate(z.object({
-    studentId: text(100), phone: phoneNumber, programme: text(150),
+    studentId: text(100), phone: phoneNumber, programme: programName, level,
   })), handle(async (req, res) => {
     if (!needsProfile(req.student)) return res.status(409).json({ message: 'Your profile is already complete.' });
-    const programs = await activePrograms();
-    if (programs.length && !programs.includes(req.body.programme)) return res.status(400).json({ message: PROGRAM_MESSAGE });
     // A student ID that is already set cannot be changed here.
     const studentId = realStudentId(req.student) || req.body.studentId;
     if (/^G-\d+$/.test(studentId)) return res.status(400).json({ message: 'Enter your university student ID.' });
     const taken = await store.find('students', (s) => s._id !== req.student._id && String(s.studentId || '').toLowerCase() === studentId.toLowerCase());
     if (taken) return res.status(409).json({ message: 'Another account already uses this student ID.' });
-    const updated = await store.update('students', req.student._id, { studentId, phone: req.body.phone, programme: req.body.programme });
+    const programme = await useProgram(req.body.programme, req.student.fullName);
+    const updated = await store.update('students', req.student._id, { studentId, phone: req.body.phone, programme, level: req.body.level });
     res.json({ student: studentView(updated) });
   }));
   router.patch('/student/me', studentAuth, validate(z.object({
     fullName: text(100).optional(), phone: optionalPhone, departmentLevel: z.string().trim().max(100).optional(),
-    programme: z.string().trim().max(150).optional(), studentId: text(100).optional(),
+    programme: z.string().trim().max(150).optional(), studentId: text(100).optional(), level: level.optional(),
   })), handle(async (req, res) => {
     if (req.body.phone === '') return res.status(400).json({ message: 'Your phone number is required.' });
     const patch = { ...req.body };
     const current = studentView(req.student).programme;
+    if (!patch.level || patch.level === String(studentView(req.student).level || '')) delete patch.level;
+    else if (req.student.registrationCompletedAt || req.student.memberNumber) {
+      return res.status(400).json({ message: 'Your level is on your membership record. Ask an executive to change it.' });
+    }
     if (!patch.programme || patch.programme === current) delete patch.programme;
     else if (req.student.registrationCompletedAt || req.student.memberNumber) {
       return res.status(400).json({ message: 'Your program is on your membership record. Ask an executive to change it.' });

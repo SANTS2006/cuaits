@@ -172,7 +172,7 @@ export function StudentMembership() {
     if (state.student) {
       setStudent(state.student);
       saveStudent(state.student);
-      if (!state.registered) setForm({ ...emptyForm(state.student), ...splitName(state.student), programme: state.student.programme || "", studentId: state.student.studentId || "", phone: state.student.phone || "" });
+      if (!state.registered) setForm({ ...emptyForm(state.student), ...splitName(state.student), programme: state.student.programme || "", level: String(state.student.level || ""), studentId: state.student.studentId || "", phone: state.student.phone || "" });
     }
     const open = [state.payment, state.idCardPayment].find((p) => p?._id === feeId && p.status === "pending");
     if (open) {

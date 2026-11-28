@@ -1,3 +1,4 @@
+import { LevelField, levelName } from "../components/StudyFields";
 import { useLiveRefresh } from "../lib/live";
 import { FileQuestion, MessagesSquare } from "lucide-react";
 import { WebsiteLink } from "../components/ConsoleParts";
@@ -718,7 +719,7 @@ export function StudentSettings() {
           fullName: form.fullName,
           studentId: (form.studentId || "").trim() || undefined,
           phone: form.phone || "",
-          departmentLevel: form.departmentLevel || "",
+          level: String(form.level || "") || undefined,
           programme: form.programme || "",
         }),
       });
@@ -758,7 +759,9 @@ export function StudentSettings() {
             {[
               { label: "Full name", value: student?.fullName },
               { label: "Student ID", value: student?.studentId },
+              { label: "Department", value: DEPARTMENT },
               { label: "Program", value: student?.programme || "Not set" },
+              { label: "Level", value: levelName(student?.level) },
               { label: "Email address", value: student?.email },
             ].map((r) => (
               <div key={r.label} className="settings-field-row">
@@ -785,7 +788,8 @@ export function StudentSettings() {
               ) : (
                 <SelectMenu label="Program" required value={form.programme || ""} options={programs} placeholder="Choose your program" onChange={(value) => setForm((f) => ({ ...f, programme: value }))} />
               )}
-              <Input label="Department / level" value={form.departmentLevel || DEPARTMENT} onChange={(e) => setForm({ ...form, departmentLevel: e.target.value })} />
+              <Input label="Department" disabled value={DEPARTMENT} />
+              <LevelField value={String(form.level || "")} required={false} disabled={Boolean(student?.registrationCompletedAt || student?.memberNumber)} onChange={(value) => setForm((f) => ({ ...f, level: value }))} />
               <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 8 }}>
                 <Button type="submit" variant="primary" loading={saving}>{saving ? "Saving…" : "Save changes"}</Button>
               </div>

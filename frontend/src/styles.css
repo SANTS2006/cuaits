@@ -951,3 +951,7 @@ input::-webkit-calendar-picker-indicator { width: 20px; height: 20px; opacity: 1
   .chip-row { flex-wrap: wrap; }
   .table-search { flex-basis: 100%; }
 }
+
+/* Profile menu: name, email, student ID and program each on their own line. */
+.admin-v2-avatar-dropdown .user-card { display: flex; flex-direction: column; gap: 4px; }
+.admin-v2-avatar-dropdown .user-card > * { display: block; max-width: 100%; margin: 0; overflow-wrap: anywhere; line-height: 1.4; }

@@ -1,12 +1,10 @@
-import { usePrograms } from "../lib/programs";
-import { FaGraduationCap } from "../lib/icons";
 /** Sign in, registration with email confirmation, and password recovery. */
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { FaArrowRight, FaBullhorn, FaEnvelope, FaExclamationTriangle, FaEye, FaEyeSlash, FaIdCard, FaLock, FaPhone, FaUsers, FaCheckCircle, FaKey } from "../lib/icons";
 import { post } from "../lib/api";
 import { getUser, setSession, updateSession } from "../lib/session";
-import { SelectMenu } from "../components/SelectMenu";
+import { LevelField, ProgramField } from "../components/StudyFields";
 import { useLogout } from "../components/ConsoleParts";
 import { LogoutOverlay } from "../components/Loaders";
 import { EMAIL_NOTE, PASSWORD_NOTE, isStrongPassword, isUniversityEmail, rulesFor, PASSWORD_PATTERN } from "../lib/validate";
@@ -153,9 +151,8 @@ export function CompleteProfile() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const toast = useToast();
-  const programs = usePrograms();
   const [student] = useState(() => getUser("student") || {});
-  const [form, setForm] = useState({ studentId: student.studentId || "", phone: student.phone || "", programme: student.programme || "" });
+  const [form, setForm] = useState({ studentId: student.studentId || "", phone: student.phone || "", programme: student.programme || "", level: String(student.level || "") });
   const { busy, error, run } = useAction();
   const { signingOut, logout } = useLogout();
   const set = (name) => (e) => setForm((current) => ({ ...current, [name]: e.target.value }));
@@ -173,9 +170,8 @@ export function CompleteProfile() {
       <form onSubmit={submit}>
         <Field label="Student ID" icon={<FaIdCard />} required maxLength={100} readOnly={Boolean(student.studentId)} value={form.studentId} onChange={set("studentId")} placeholder="Enter your student ID" />
         <Field label="Phone number" type="tel" icon={<FaPhone />} required autoComplete="tel" value={form.phone} onChange={set("phone")} placeholder="Enter your phone number" />
-        {programs.length > 0
-          ? <SelectMenu label="Program" required value={form.programme} options={programs} placeholder="Choose your program" onChange={(value) => setForm((c) => ({ ...c, programme: value }))} />
-          : <Field label="Program" icon={<FaGraduationCap />} required maxLength={150} value={form.programme} onChange={set("programme")} placeholder="Enter your program" />}
+        <ProgramField value={form.programme} onChange={(value) => setForm((c) => ({ ...c, programme: value }))} />
+        <LevelField value={form.level} onChange={(value) => setForm((c) => ({ ...c, level: value }))} />
         <Submit busy={busy}>Save and continue</Submit>
       </form>
       <p className="login-switch"><button type="button" className="login-link-button" onClick={logout}>Sign out</button></p>

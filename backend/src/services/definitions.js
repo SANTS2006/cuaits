@@ -81,6 +81,24 @@ function upgrade(form) {
   return { ...form, fields: fields.map((f) => (/next of kin/i.test(f.label) && pick(f.id) ? { ...f, label: pick(f.id).label } : f)) };
 }
 
+/**
+ * The stored name for a program a student typed. One that is not listed yet is added to the Programs
+ * page and the dropdown. Matching ignores capital letters and extra spaces, so it is not added twice.
+ */
+export async function registerProgram(typed, addedBy) {
+  const name = String(typed).replace(/\s+/g, ' ').trim();
+  const find = async () => (await store.all('programs')).find((p) => p.name.toLowerCase() === name.toLowerCase());
+  const existing = await find();
+  if (existing) return { name: existing.name, added: false };
+  try {
+    await store.insert('programs', { name, code: '', department: 'Technology and Engineering', active: true, addedBy });
+    return { name, added: true };
+  } catch (error) {
+    if (error.status !== 409) throw error;
+    return { name: (await find()).name, added: false };
+  }
+}
+
 export async function getForm(key) {
   const saved = await store.find('formDefinitions', (item) => item.key === key);
   return upgrade(saved || DEFAULT_FORMS[key]);

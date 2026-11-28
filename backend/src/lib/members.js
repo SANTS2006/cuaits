@@ -7,9 +7,9 @@ export const academicYearFor = (date = new Date()) => {
 };
 /** Google sign-ups once received a made-up ID; it does not count as a student ID. */
 export const realStudentId = (student) => (/^G-\d+$/.test(student.studentId || '') ? '' : student.studentId || '');
-/** New accounts must add their student ID, phone number and program before doing anything else. */
+/** New accounts must add their student ID, phone number, program and level before doing anything else. */
 export const needsProfile = (student) => !(student.registrationCompletedAt || student.memberNumber)
-  && !(realStudentId(student) && student.phone && (student.programme || student.idCard?.programme));
+  && !(realStudentId(student) && student.phone && (student.programme || student.idCard?.programme) && (student.level || student.idCard?.level));
 
 export const DEPARTMENT = 'Technology and Engineering';
 export const FACULTY = 'Science and Technology';

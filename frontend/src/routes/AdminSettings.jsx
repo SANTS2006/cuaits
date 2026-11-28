@@ -1,3 +1,6 @@
+import { LevelField, ProgramField } from "../components/StudyFields";
+import { StudentInfo } from "../components/StudentDetails";
+import { DEPARTMENT } from "../lib/constants";
 import { EmailCard } from "../components/AccountCards";
 /** Executive profile: picture, name, student ID, phone and password. */
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -21,8 +24,17 @@ export default function AdminSettings() {
 
   const fill = (data) => {
     setAdmin(data);
-    setForm({ name: data.name || "", studentId: data.studentId || "", phone: data.phone || "" });
+    setForm((current) => ({ programme: current?.programme || "", level: current?.level || "", name: data.name || "", studentId: data.studentId || "", phone: data.phone || "" }));
   };
+  // Executives are students too: their study and membership details come from their member record.
+  const [member, setMember] = useState(null);
+  const loadMember = () => api("/auth/admin/member").then(({ student }) => {
+    setMember(student);
+    setForm((f) => (f ? { ...f, programme: student.programme || "", level: String(student.level || "") } : f));
+  }).catch((err) => toast.error(err.message));
+  const loaded = Boolean(form);
+  useEffect(() => { if (loaded) loadMember(); }, [loaded]);
+  const registered = Boolean(member?.registrationCompletedAt || member?.memberNumber);
   useEffect(() => {
     api("/auth/admin/me").then((x) => fill(x.admin)).catch(() => fill(getUser("admin") || {}));
   }, []);
@@ -47,7 +59,8 @@ export default function AdminSettings() {
     setSaving(true);
     try {
       const body = new FormData();
-      Object.entries(form).forEach(([key, value]) => body.append(key, value.trim()));
+      // Program and level are sent only when set.
+      Object.entries(form).forEach(([key, value]) => { if (value.trim() || !["programme", "level"].includes(key)) body.append(key, value.trim()); });
       if (file) body.append("photo", file);
       else if (removePhoto) body.append("removePhoto", "true");
       const data = await apiForm("/auth/admin/me", { method: "PATCH", body });
@@ -56,6 +69,7 @@ export default function AdminSettings() {
       setFile(null);
       setRemovePhoto(false);
       toast.success("Profile updated");
+      loadMember();
     } catch (err) {
       toast.error(err.message);
     } finally {
@@ -82,6 +96,11 @@ export default function AdminSettings() {
               <p className="ui-field-hint">Select &quot;Save profile&quot; to apply your changes.</p>
               <Input id="me-name" label="Full name" required maxLength={100} value={form.name} onChange={set("name")} />
               <Input id="me-student" label="Student ID" maxLength={100} value={form.studentId} onChange={set("studentId")} />
+              <Input id="me-department" label="Department" disabled value={DEPARTMENT} />
+              {registered
+                ? <Input id="me-program" label="Program" disabled value={member?.programme || ""} hint="Taken from your membership record." />
+                : member && <ProgramField required={false} value={form.programme} onChange={(value) => setForm((f) => ({ ...f, programme: value }))} />}
+              {member && <LevelField required={false} disabled={registered} value={form.level} onChange={(value) => setForm((f) => ({ ...f, level: value }))} />}
               <Input id="me-phone" label="Phone number" type="tel" value={form.phone} onChange={set("phone")} />
               <Input id="me-email" label="Email" disabled value={getUser("admin")?.email || admin.email || ""} hint="Use “Change email” to update it." />
               <div><Button type="submit" loading={saving}>Save profile</Button></div>
@@ -89,6 +108,12 @@ export default function AdminSettings() {
           </Card>
         </div>
         <div className="col-lg-6 d-grid gap-3 align-content-start"><EmailCard /><PasswordCard /></div>
+        {member && (
+          <div className="col-12">
+            <h2 className="section-title">My student information</h2>
+            <Card><StudentInfo student={member} own /></Card>
+          </div>
+        )}
       </div>
     </>
   );
