@@ -20,6 +20,7 @@ import quizRoutes from './routes/quizzes.js';
 import quizPaymentRoutes from './routes/quizPayments.js';
 import dashboardRoutes from './routes/dashboard.js';
 import { originGuard } from './lib/security.js';
+import { compressedAssets, compressedJson } from './lib/compress.js';
 import { idempotency } from './lib/idempotency.js';
 import auditRoutes, { auditTrail } from './services/audit.js';
 import authRoutes from './routes/auth.js';
@@ -76,6 +77,7 @@ morgan.token('path', (req) => (req.originalUrl || req.url).split('?')[0]);
 const privateRequest = (req) => req.method === 'POST' && /\/complaints\/?$/.test((req.originalUrl || req.url).split('?')[0]);
 if (process.env.NODE_ENV !== 'test') app.use(morgan(':remote-addr :method :path :status :response-time ms', { skip: privateRequest }));
 
+app.use('/api', compressedJson);
 app.use('/api', generalLimit());
 
 // Records activity, so it is registered before every route that changes data.
@@ -123,7 +125,7 @@ app.use(siteRoutes({ appUrl }));
 app.post(/^\/(?:payment|dashboard|shop|donate|admin)(?:\/|$)/, (req, res) => res.redirect(303, /^\/(?![/\\])/.test(req.originalUrl) ? req.originalUrl : '/'));
 if (existsSync(clientDir)) {
   // The built frontend is served by this server (single-service deployment).
-  app.use('/assets', express.static(join(clientDir, 'assets'), { immutable: true, maxAge: '1y', fallthrough: false }));
+  app.use('/assets', compressedAssets(join(clientDir, 'assets')), express.static(join(clientDir, 'assets'), { immutable: true, maxAge: '1y', fallthrough: false }));
   app.use(express.static(clientDir, { index: false }));
   app.get('*', (req, res) => res.sendFile(join(clientDir, 'index.html')));
 }

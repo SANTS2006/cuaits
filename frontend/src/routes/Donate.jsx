@@ -119,7 +119,7 @@ export function DonatePage() {
             <div className="chip-row">{[20, 50, 100, 250, 500].map((a) => <button type="button" key={a} className={`chip ${Number(form.amount) === a ? "is-active" : ""}`} onClick={() => setForm((f) => ({ ...f, amount: String(a) }))}>SLE {a}</button>)}</div>
             <Input id="dn-amount" label="Amount (SLE)" type="number" min="1" step="0.01" required value={form.amount} onChange={set("amount")} />
             <Input id="dn-name" label="Full name" required maxLength={100} autoComplete="name" value={form.name} onChange={set("name")} />
-            <Input id="dn-email" label="Email address" type="email" pattern={undefined} hint="Your receipt is sent here." required autoComplete="email" value={form.email} onChange={set("email")} />
+            <Input id="dn-email" label="Email address" type="email" pattern={undefined} title={undefined} hint="Your receipt is sent here." required autoComplete="email" value={form.email} onChange={set("email")} />
             <Input id="dn-phone" label="Phone number" type="tel" pattern={PHONE_PATTERN} required autoComplete="tel" value={form.phone} onChange={set("phone")} />
             <div>
               <FileDrop label="Your picture (optional)" dataLabel="Picture" file={photo} onFile={setPhoto} accept="image/jpeg,image/png,image/webp" maxMb={5} hint="JPG, PNG or WebP, up to 5 MB" />

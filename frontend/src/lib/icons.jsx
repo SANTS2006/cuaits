@@ -5,8 +5,8 @@ import {
   FileUp, FolderOpen, Globe, GraduationCap, HandCoins, Heart, HeartHandshake, History, House, IdCard, Inbox, Info,
   Key, Landmark, LayoutGrid, Lightbulb, LoaderCircle, Lock, LogIn, LogOut, Mail, MapPin, Megaphone, Menu,
   MessageCircle, Minus, Moon, Package, Phone, Plus, Printer, RefreshCw, Reply, Save, Search, Send,
-  Settings, Shield, ShoppingBag, SquarePen, Sun, Target, Trash2, TriangleAlert, User, UserCog, UserPlus, UserRound, Users,
-  Vote, X,
+  Settings, Shield, ShoppingBag, Sun, Target, Trash2, TriangleAlert, User, UserCog, UserPlus, UserRound, Users,
+  Vote, X, PencilLine,
 } from "lucide-react";
 
 const icon = (Shape) => function Icon({ size = "1em", ...rest }) {
@@ -35,7 +35,7 @@ export const FaClock = icon(Clock);
 export const FaCog = icon(Settings);
 export const FaCopy = icon(Copy);
 export const FaDownload = icon(Download);
-export const FaEdit = icon(SquarePen);
+export const FaEdit = icon(PencilLine);
 export const FaEllipsisH = icon(Ellipsis);
 export const FaEnvelope = icon(Mail);
 export const FaExclamationCircle = icon(CircleAlert);

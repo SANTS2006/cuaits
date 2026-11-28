@@ -29,7 +29,7 @@ const dailyTotal = () => number('QUIZ_DAILY_TOTAL', 2000); // a ceiling on what 
 
 // Reading documents is processor work on the main thread, so only a couple are read at a time.
 const reading = createQueue({ concurrency: 2, maxWaiting: 100 });
-const ai = createQueue({ concurrency: number('QUIZ_CONCURRENCY', 8), maxWaiting: number('QUIZ_QUEUE_LIMIT', 300) });
+const ai = createQueue({ concurrency: number('QUIZ_CONCURRENCY', process.env.GEMINI_API_KEY ? 2 : 8), maxWaiting: number('QUIZ_QUEUE_LIMIT', 300) });
 const creating = new Set();
 
 const busy = (res, message = 'Many quizzes are being prepared right now. Try again in a few minutes.') => {

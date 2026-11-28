@@ -92,7 +92,7 @@ export default function AdminQuizPayments() {
           </div>
         )} />
       {data.canManage && !funds?.accounts?.length && <p className="text-muted">To withdraw, first add a mobile money number under Payments and funds.</p>}
-      {!data.serviceReady && <p className="quiz-error">Quiz stays unavailable, and nobody can pay, until the AI service key (ANTHROPIC_API_KEY) is added on the server.</p>}
+      {!data.serviceReady && <p className="quiz-error">Quiz stays unavailable, and nobody can pay, until an AI service key (GEMINI_API_KEY for the free Google service) is added on the server.</p>}
       <PriceCard data={data} onSaved={load} />
       <div className="fund-tiles">
         {[[Users, "People who paid", data.members], [Wallet, "Received", money(totals.received)], [Undo2, "Refunded", money(totals.refunded)], [HandCoins, "Withdrawn", money(totals.withdrawn)], [Wallet, "Available", money(totals.available)]].map(([Icon, label, value]) => (

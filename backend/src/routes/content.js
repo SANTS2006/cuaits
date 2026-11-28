@@ -258,7 +258,7 @@ export default function contentRoutes() {
   }));
 
   /* ---------- Contact messages ---------- */
-  router.post('/contact', publicLimit(10), validate(z.object({ fullName: text(100), email: universityEmail, phone: phoneNumber, subject: text(200), message: text(5000), website: z.string().optional() })), handle(async (req, res) => {
+  router.post('/contact', publicLimit(10), validate(z.object({ fullName: text(100), email: z.string().trim().toLowerCase().max(200).pipe(z.email('Enter a valid email address.')), phone: phoneNumber, subject: text(200), message: text(5000), website: z.string().optional() })), handle(async (req, res) => {
     if (req.body.website) return res.status(201).json({ data: {} });
     const { website, ...message } = req.body;
     const data = await store.insert('contactMessages', { ...message, status: 'new', replies: [], submittedAt: new Date().toISOString() });

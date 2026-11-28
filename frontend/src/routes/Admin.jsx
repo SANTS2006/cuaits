@@ -685,6 +685,9 @@ function LeadershipHistory({ items, onArchived }) {
   );
 }
 
+/** Text that may be left empty; numbers, dates and choices are not cleared this way. */
+const isTextField = (f) => !f.select && !f.file && (!f.type || f.type === "text" || f.type === "url");
+
 export function AdminResource({ resource }) {
   const meta = resourceMeta[resource] || resourceMeta.announcements;
   const [loading, setLoading] = useState(true);
@@ -738,6 +741,8 @@ export function AdminResource({ resource }) {
       const method = editing ? "PUT" : "POST";
       if (fileField) {
         const data = new FormData();
+        const emptied = editing ? meta.fields.filter((f) => !f.file && !f.required && isTextField(f) && editing[f.key] && !String(form[f.key] ?? "").trim()).map((f) => f.key) : [];
+        if (emptied.length) data.append("clearFields", emptied.join(","));
         meta.fields.filter((f) => !f.file).forEach((f) => {
           const value = form[f.key] ?? "";
           if (value === "" && !f.required) return;
@@ -753,7 +758,8 @@ export function AdminResource({ resource }) {
         Object.keys(payload).forEach((k) => {
           if (payload[k] === "") {
             const f = meta.fields.find((x) => x.key === k);
-            if (!f?.required) delete payload[k];
+            // An emptied text field is sent when editing, so that it is really cleared.
+            if (!f?.required && !(editing && f && isTextField(f))) delete payload[k];
           }
         });
         await api(url, { method, body: JSON.stringify(payload) });

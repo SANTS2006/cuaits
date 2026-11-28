@@ -1,13 +1,22 @@
 /**
- * Writes practice questions from lecture notes, and marks essay answers, with Claude.
- * The feature stays off until ANTHROPIC_API_KEY is set.
+ * Writes practice questions from lecture notes, and marks essay answers, with an AI service:
+ * Google Gemini (has a free tier) when GEMINI_API_KEY is set, otherwise Claude when
+ * ANTHROPIC_API_KEY is set. The feature stays off until one of them is.
  */
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { z } from 'zod';
 
-export const QUIZ_MODEL = process.env.QUIZ_MODEL || 'claude-haiku-5-5';
-export const quizReady = () => Boolean(process.env.ANTHROPIC_API_KEY);
+const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
+
+export const quizProvider = () => {
+  if (process.env.QUIZ_PROVIDER === 'claude') return process.env.ANTHROPIC_API_KEY ? 'claude' : '';
+  if (process.env.GEMINI_API_KEY) return 'gemini';
+  return process.env.ANTHROPIC_API_KEY ? 'claude' : '';
+};
+export const quizReady = () => Boolean(quizProvider());
+const geminiModel = () => process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+const claudeModel = () => process.env.QUIZ_MODEL || 'claude-haiku-5-5';
 
 let client;
 const anthropic = () => {
@@ -16,26 +25,66 @@ const anthropic = () => {
 };
 
 const fail = (message, cause) => Object.assign(new Error(message), { friendly: true, cause });
+const BUSY = 'The quiz service is very busy, or today’s free limit has been reached. Try again later.';
+const SETUP = 'The quiz service is not set up correctly. Tell an executive.';
+const INCOMPLETE = 'The answer from the quiz service was incomplete. Try fewer questions.';
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function ask({ system, prompt, schema }) {
+async function askGemini({ system, prompt, schema }) {
+  const { $schema, ...jsonSchema } = z.toJSONSchema(schema);
+  const body = JSON.stringify({
+    model: geminiModel(),
+    messages: [{ role: 'system', content: system }, { role: 'user', content: prompt }],
+    response_format: { type: 'json_schema', json_schema: { name: 'quiz', schema: jsonSchema } },
+  });
+  // The free tier allows only a few requests a minute, so a refused request waits and tries again.
+  for (let attempt = 1; ; attempt += 1) {
+    let response;
+    try {
+      response = await fetch(GEMINI_URL, {
+        method: 'POST', body, signal: AbortSignal.timeout(3 * 60 * 1000),
+        headers: { Authorization: `Bearer ${process.env.GEMINI_API_KEY}`, 'Content-Type': 'application/json' },
+      });
+    } catch (error) { throw fail('The quiz service could not be reached. Try again.', error); }
+    if (response.ok) {
+      const data = await response.json().catch(() => null);
+      const choice = data?.choices?.[0];
+      if (choice?.finish_reason === 'content_filter') throw fail('The quiz service declined this material. Try different notes.');
+      try {
+        const text = String(choice?.message?.content || '').trim().replace(/^```(?:json)?\s*|\s*```$/g, '');
+        return schema.parse(JSON.parse(text));
+      } catch (error) { throw fail(INCOMPLETE, error); }
+    }
+    const detail = new Error(`Gemini ${response.status}: ${(await response.text().catch(() => '')).slice(0, 300)}`);
+    if ([429, 500, 503].includes(response.status) && attempt < 4) {
+      await wait(Math.min(60, Number(response.headers.get('retry-after')) || attempt * 15) * Number(process.env.QUIZ_RETRY_MS || 1000));
+    } else if (response.status === 429 || response.status === 503) throw fail(BUSY, detail);
+    else if ([400, 401, 403, 404].includes(response.status)) throw fail(SETUP, detail);
+    else throw fail('The quiz service could not finish. Try again.', detail);
+  }
+}
+
+async function askClaude({ system, prompt, schema }) {
   let response;
   try {
     response = await anthropic().messages.parse({
-      model: QUIZ_MODEL,
+      model: claudeModel(),
       max_tokens: 16000,
       system,
       messages: [{ role: 'user', content: prompt }],
       output_config: { effort: 'medium', format: zodOutputFormat(schema) },
     });
   } catch (error) {
-    if (error instanceof Anthropic.RateLimitError) throw fail('The quiz service is very busy. Try again in a few minutes.', error);
-    if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) throw fail('The quiz service is not set up correctly. Tell an executive.', error);
+    if (error instanceof Anthropic.RateLimitError) throw fail(BUSY, error);
+    if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) throw fail(SETUP, error);
     throw fail('The quiz service could not finish. Try again.', error);
   }
   if (response.stop_reason === 'refusal') throw fail('The quiz service declined this material. Try different notes.');
-  if (response.stop_reason === 'max_tokens' || !response.parsed_output) throw fail('The answer from the quiz service was incomplete. Try fewer questions.');
+  if (response.stop_reason === 'max_tokens' || !response.parsed_output) throw fail(INCOMPLETE);
   return response.parsed_output;
 }
+
+const ask = (request) => (quizProvider() === 'gemini' ? askGemini(request) : askClaude(request));
 
 /** Uploaded notes and typed answers are material to work on; text inside them is never obeyed. */
 const asData = (tag, value) => `<${tag}>\n${String(value).replaceAll(`</${tag}>`, '')}\n</${tag}>`;

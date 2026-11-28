@@ -3,7 +3,6 @@ import { FaCheckCircle, FaClock, FaEnvelope, FaMapMarkerAlt, FaPaperPlane, FaPho
 import { post } from "../lib/api";
 import { useSite } from "../lib/site";
 import { useSeo } from "../lib/seo";
-import { EMAIL_NOTE, isUniversityEmail } from "../lib/validate";
 import { Button, Input, Textarea } from "../components/UI";
 import { SocialLinks } from "../components/Navbar";
 import { PageHero } from "./Public";
@@ -22,7 +21,6 @@ export default function Contact() {
 
   const submit = async (event) => {
     event.preventDefault();
-    if (!isUniversityEmail(form.email)) return setState({ busy: false, sent: false, error: EMAIL_NOTE });
     setState({ busy: true, error: "", sent: false });
     try {
       await post("/contact", form);
@@ -69,7 +67,7 @@ export default function Contact() {
               {state.error && <p className="form-alert" role="alert">{state.error}</p>}
               <input className="d-none" tabIndex="-1" autoComplete="off" aria-hidden="true" value={form.website} onChange={set("website")} />
               <Input id="m-name" label="Full name" required maxLength={100} autoComplete="name" value={form.fullName} onChange={set("fullName")} />
-              <Input id="m-email" label="University email" type="email" required autoComplete="email" value={form.email} onChange={set("email")} />
+              <Input id="m-email" label="Email" type="email" required autoComplete="email" value={form.email} onChange={set("email")} pattern={undefined} title={undefined} hint="We will reply to this address." />
               <Input id="m-phone" label="Phone number" type="tel" required autoComplete="tel" value={form.phone} onChange={set("phone")} />
               <Input id="m-subject" label="Subject" required maxLength={200} value={form.subject} onChange={set("subject")} />
               <Textarea id="m-message" label="Message" rows={6} required maxLength={5000} value={form.message} onChange={set("message")} />

@@ -26,6 +26,7 @@ services:
       - { key: MONIME_SPACE_ID, sync: false }
       - { key: MONIME_ACCESS_TOKEN, sync: false }
       - { key: MONIME_WEBHOOK_SECRET, sync: false }
+      - { key: GEMINI_API_KEY, sync: false }
       - { key: ANTHROPIC_API_KEY, sync: false }
       - { key: QUIZ_DAILY_LIMIT, value: "5" }
       - { key: QUIZ_DAILY_TOTAL, value: "2000" }

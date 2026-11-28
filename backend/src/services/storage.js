@@ -140,6 +140,10 @@ export const acceptUpload = (folder, field, options) => {
     req.body = req.body || {};
     const multipart = Boolean(req.is('multipart/form-data'));
     if (multipart) Object.keys(req.body).forEach((key) => { if (req.body[key] === '') delete req.body[key]; });
+    // When editing, the app names the text fields that were emptied on purpose.
+    const cleared = req.method === 'PUT' ? String(req.body.clearFields || '').split(',').filter((key) => /^[a-zA-Z]{1,40}$/.test(key) && key !== field) : [];
+    delete req.body.clearFields;
+    cleared.forEach((key) => { req.body[key] = ''; });
     const existing = safeExistingPath(req.body.existingImage ?? (multipart ? '' : req.body[field]));
     delete req.body.existingImage;
     if (existing) req.body[field] = existing;

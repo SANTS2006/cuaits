@@ -267,6 +267,13 @@ export function RowMenu({ actions, className = "", label = "Row actions" }) {
 
   return (
     <div ref={ref} className={`ui-rowmenu ${className}`}>
+      <div className="row-inline">
+        {actions.map((a) => (
+          <button key={a.label} type="button" onClick={(e) => { e.stopPropagation(); a.onClick?.(); }} className={`row-inline-btn ${a.danger ? "is-danger" : ""}`}>
+            {a.icon}<span>{a.label}</span>
+          </button>
+        ))}
+      </div>
       <button
         type="button"
         aria-label={label}
@@ -413,7 +420,7 @@ function PlainTable({ columns, rows, empty, className = "", onRowClick }) {
                 {...(onRowClick ? { onClick: open(row), tabIndex: 0, onKeyDown: (e) => { if (e.key === "Enter" && e.target === e.currentTarget) onRowClick(row); } } : {})}>
                 {columns.map((c, ci) => (
                   <td key={ci} data-label={typeof c.header === "string" ? c.header : ""} className={`ui-td ${c.className || ""}`}>
-                    {c.cell ? c.cell(row, ri) : row[c.accessor]}
+                    <div className="ui-cell">{c.cell ? c.cell(row, ri) : row[c.accessor]}</div>
                   </td>
                 ))}
               </tr>
