@@ -1,7 +1,7 @@
 /** Self-service account changes (email, student profile picture) and executive role management. */
 import { Router } from 'express';
-import rateLimit from 'express-rate-limit';
-import bcrypt from 'bcryptjs';
+import { perPerson } from '../lib/limits.js';
+import bcrypt from '../lib/password.js';
 import { createHash, randomInt, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { store } from '../store.js';
@@ -17,7 +17,7 @@ const sha256 = (value) => createHash('sha256').update(value).digest('hex');
 const newCode = () => Array.from({ length: 6 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[randomInt(32)]).join('');
 const emailOf = (value) => String(value || '').toLowerCase();
 
-const limiter = (max) => rateLimit({ windowMs: 15 * 60 * 1000, max, standardHeaders: true, legacyHeaders: false, message: { message: 'Too many attempts. Try again later.' } });
+const limiter = (max) => perPerson(max);
 
 export default function accountRoutes() {
   const router = Router();

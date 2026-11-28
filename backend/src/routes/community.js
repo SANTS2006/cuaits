@@ -13,7 +13,8 @@ import { z } from 'zod';
 import { store } from '../store.js';
 import { activeMember, isActiveMember } from '../lib/session.js';
 import { handle, validate } from '../lib/validation.js';
-import { readStoredFile, removeFile, saveFile } from '../services/storage.js';
+import { readStoredFile, removeFile, saveFile, uploadBudget } from '../services/storage.js';
+import { holdStream } from '../lib/streams.js';
 import { notify } from '../services/notifications.js';
 import { profilePicture } from '../lib/members.js';
 
@@ -162,7 +163,7 @@ export default function communityRoutes() {
   }));
 
   // Attachments arrive already encrypted, so they are stored as unreadable bytes.
-  router.post('/community/files', fileLimit, notBanned, (req, res, next) => uploadOne(req, res, (error) => (error
+  router.post('/community/files', fileLimit, notBanned, uploadBudget, (req, res, next) => uploadOne(req, res, (error) => (error
     ? res.status(400).json({ message: `Attachments must be ${MAX_FILE_MB} MB or smaller.` }) : next())), handle(async (req, res) => {
     if (!req.file) return res.status(400).json({ message: 'Nothing to upload.' });
     const path = await saveFile('private', req.file.buffer, { ext: '.bin', mime: 'application/octet-stream' });
@@ -192,7 +193,7 @@ export default function communityRoutes() {
     const message = await store.get('communityMessages', req.params.id);
     if (!message) return res.status(404).json({ message: 'Not found.' });
     if (!message.reports?.includes(req.account._id)) {
-      await store.update('communityMessages', message._id, { reports: [...(message.reports || []), req.account._id] });
+      await store.addToSet('communityMessages', message._id, 'reports', req.account._id);
       await notify({ audience: 'admins', type: 'complaint', title: 'Community message reported', body: `A message from ${message.name} was reported. Open the community to review it.`, href: '/admin/community', refId: message._id });
     }
     res.json({ ok: true });
@@ -216,10 +217,11 @@ export default function communityRoutes() {
   router.get('/community/stream', notBanned, (req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
     res.write(': connected\n\n');
+    holdStream(`community:${req.account._id}`, res);
     clients.add(res);
     const heartbeat = setInterval(() => res.write(': ping\n\n'), 25000);
     const lifetime = setTimeout(() => res.end(), 10 * 60 * 1000);
-    req.on('close', () => { clearInterval(heartbeat); clearTimeout(lifetime); clients.delete(res); });
+    res.on('close', () => { clearInterval(heartbeat); clearTimeout(lifetime); clients.delete(res); });
   });
 
   return router;

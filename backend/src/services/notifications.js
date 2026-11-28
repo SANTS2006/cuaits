@@ -1,3 +1,4 @@
+import { holdStream } from '../lib/streams.js';
 /** Stored notifications with live delivery over Server-Sent Events and optional email. */
 import { Router } from 'express';
 import { store } from '../store.js';
@@ -77,19 +78,17 @@ export default function notificationRoutes() {
   router.get('/stream', (req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
     res.write(': connected\n\n');
+    holdStream(`notify:${req.session.account._id}`, res);
     const client = { res, session: req.session };
     clients.add(client);
     const heartbeat = setInterval(() => res.write(': ping\n\n'), 25000);
     // Streams are reopened periodically so expired or revoked sessions are re-checked.
     const lifetime = setTimeout(() => res.end(), 10 * 60 * 1000);
-    req.on('close', () => { clearInterval(heartbeat); clearTimeout(lifetime); clients.delete(client); });
+    res.on('close', () => { clearInterval(heartbeat); clearTimeout(lifetime); clients.delete(client); });
   });
 
-  const markRead = async (item, id) => ((item.readBy || []).includes(id)
-    ? item
-    : store.update('notifications', item._id, { readBy: [...(item.readBy || []), id] }));
+  const markRead = async (item, id) => ((item.readBy || []).includes(id) ? item : store.addToSet('notifications', item._id, 'readBy', id));
 
-  /* ---------- Phone and desktop notifications ---------- */
   router.get('/push/key', handle(async (req, res) => res.json({ publicKey: (await vapidKeys()).publicKey })));
   router.post('/push/subscribe', validate(z.object({
     endpoint: z.string().max(1000).refine(isPushEndpoint, 'This browser’s notification service is not supported.'),

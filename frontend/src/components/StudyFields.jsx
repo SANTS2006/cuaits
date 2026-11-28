@@ -1,6 +1,7 @@
 /** The Program and Level fields used when completing a profile and in settings. */
 import { useEffect, useState } from "react";
 import { api } from "../lib/api";
+import { findName } from "../lib/names";
 import { SelectMenu } from "./SelectMenu";
 import { Input } from "./UI";
 
@@ -25,21 +26,25 @@ export function ProgramField({ value, onChange, required = true }) {
   useEffect(() => {
     api("/programs").then((x) => setPrograms(x.data.filter((p) => p.active !== false).map((p) => p.name))).catch(() => setPrograms([]));
   }, []);
+  // A typed name that is already listed is refused: the person should choose it instead.
+  const other = Boolean(programs) && (!programs.length || typing || Boolean(value && !programs.includes(value)));
+  const match = other ? findName(programs, value) : "";
+  const problem = match ? `“${match}” already exists in the system. Choose it from the dropdown.` : "";
+  useEffect(() => { document.getElementById("study-program-name")?.setCustomValidity(problem); });
   if (!programs) return <Input id="study-program-loading" label="Program" disabled value={value} placeholder="Loading programs…" />;
 
   const input = (label) => (
-    <Input id="study-program-name" label={label} required={required || typing} maxLength={150} value={value} onChange={(e) => onChange(e.target.value)}
+    <Input id="study-program-name" label={label} required={required || typing} maxLength={150} value={value} onChange={(e) => onChange(e.target.value, true)}
       placeholder="Enter the full name of your program" hint="It will be added to the list of programs." />
   );
   if (!programs.length) return input("Program");
 
-  const other = typing || Boolean(value && !programs.includes(value));
   return (
     <>
       <SelectMenu label="Program" required={required} value={other ? NOT_LISTED : value} placeholder="Choose your program" options={[...programs, NOT_LISTED]}
         onChange={(choice) => {
           setTyping(choice === NOT_LISTED);
-          onChange(choice === NOT_LISTED ? "" : choice);
+          onChange(choice === NOT_LISTED ? "" : choice, choice === NOT_LISTED);
         }} />
       {other && input("Your program’s name")}
     </>

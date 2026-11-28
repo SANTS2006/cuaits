@@ -1,5 +1,5 @@
 /** Creates the first executive account from ADMIN_EMAIL and ADMIN_PASSWORD. */
-import bcrypt from 'bcryptjs';
+import bcrypt from './lib/password.js';
 import { store } from './store.js';
 import { isUniversityEmail, strongPassword } from './lib/validation.js';
 

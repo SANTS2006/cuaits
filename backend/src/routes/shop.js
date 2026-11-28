@@ -1,5 +1,5 @@
+import { perPerson } from '../lib/limits.js';
 import { Router } from 'express';
-import rateLimit from 'express-rate-limit';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { store } from '../store.js';
@@ -48,7 +48,7 @@ export function summarise(orders) {
 
 export default function shopRoutes() {
   const router = Router();
-  const orderLimit = rateLimit({ windowMs: 15 * 60 * 1000, max: 20, standardHeaders: true, legacyHeaders: false, message: { message: 'Too many orders. Try again later.' } });
+  const orderLimit = perPerson(30, 'Too many orders. Try again later.');
 
   router.get('/shop/config', (req, res) => res.json({ currency: 'SLE', provider: 'monime', checkoutEnabled: monimeReady() }));
 

@@ -3,7 +3,7 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
-import rateLimit from 'express-rate-limit';
+import { generalLimit } from './lib/limits.js';
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -68,7 +68,7 @@ morgan.token('path', (req) => (req.originalUrl || req.url).split('?')[0]);
 const privateRequest = (req) => req.method === 'POST' && /\/complaints\/?$/.test((req.originalUrl || req.url).split('?')[0]);
 if (process.env.NODE_ENV !== 'test') app.use(morgan(':remote-addr :method :path :status :response-time ms', { skip: privateRequest }));
 
-app.use('/api', rateLimit({ windowMs: 15 * 60 * 1000, max: 5000, standardHeaders: true, legacyHeaders: false, message: { message: 'Too many requests. Try again shortly.' } }));
+app.use('/api', generalLimit());
 
 // Records activity, so it is registered before every route that changes data.
 app.use('/api', auditTrail);

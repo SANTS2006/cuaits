@@ -95,17 +95,35 @@ export function mediaRoutes() {
 
 const reject = (res, message) => res.status(400).json({ message });
 
+/*
+ * Uploads are held in memory while they are checked. Capping how much can be in flight at once stops
+ * many large uploads together from running the server out of memory.
+ */
+const BUDGET = (Number(process.env.UPLOAD_BUDGET_MB) || 160) * 1024 * 1024;
+let inFlight = 0;
+export function uploadBudget(req, res, next) {
+  if (!req.is('multipart/form-data')) return next();
+  const size = Number(req.headers['content-length']) || 5 * 1024 * 1024;
+  if (inFlight > 0 && inFlight + size > BUDGET) {
+    res.set('Retry-After', '15');
+    return res.status(503).json({ message: 'Many files are being uploaded right now. Try again in a few seconds.' });
+  }
+  inFlight += size;
+  res.once('close', () => { inFlight -= size; });
+  return next();
+}
+
 /** Reads one file into memory, checking its real type. Nothing is written yet. */
 export const receiveFile = (field, { kinds = ['image'], maxMb = 5 } = {}) => {
   const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: maxMb * 1024 * 1024, files: 1, fields: 80 } }).single(field);
-  return (req, res, next) => upload(req, res, (error) => {
+  return (req, res, next) => uploadBudget(req, res, () => upload(req, res, (error) => {
     if (error) return reject(res, error.code === 'LIMIT_FILE_SIZE' ? `The file must be ${maxMb} MB or smaller.` : 'File upload failed.');
     if (req.file) {
       req.fileType = detectType(req.file.buffer);
       if (!req.fileType || !kinds.includes(req.fileType.kind)) return reject(res, `Upload a supported ${kinds.join(' or ')} file.`);
     }
     next();
-  });
+  }));
 };
 
 const safeExistingPath = (value) => {

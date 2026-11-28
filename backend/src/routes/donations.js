@@ -2,8 +2,8 @@
  * Donations through Monime. Mobile money cannot be charged automatically, so a monthly or yearly
  * donation sends the donor a reminder with a link to pay again, which they can stop at any time.
  */
+import { perPerson } from '../lib/limits.js';
 import { Router } from 'express';
-import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { store } from '../store.js';
@@ -63,7 +63,7 @@ export async function sendDonationReminders(now = new Date()) {
 
 export default function donationRoutes() {
   const router = Router();
-  const startLimit = rateLimit({ windowMs: 15 * 60 * 1000, max: 20, standardHeaders: true, legacyHeaders: false, message: { message: 'Too many attempts. Try again later.' } });
+  const startLimit = perPerson(20);
 
   router.post('/donations', startLimit, receiveFile('photo', { kinds: ['image'], maxMb: 5 }), validate(shape), handle(async (req, res) => {
     if (req.body.website) return res.status(201).json({ redirectUrl: '' });

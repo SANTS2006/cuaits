@@ -1,3 +1,4 @@
+import { perPerson } from '../lib/limits.js';
 /** Membership form fee, registration, ID card issuing and public verification. */
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
@@ -84,7 +85,7 @@ const numbered = (save) => {
 
 export default function membershipRoutes() {
   const router = Router();
-  const payLimit = rateLimit({ windowMs: 15 * 60 * 1000, max: 20, standardHeaders: true, legacyHeaders: false });
+  const payLimit = perPerson(30);
 
   router.get('/membership/config', handle(async (req, res) => {
     const form = await getForm('membership');
@@ -217,7 +218,7 @@ export default function membershipRoutes() {
     }));
 
   /* ---------- Members and ID cards ---------- */
-  router.get('/members/verify/:memberNumber', rateLimit({ windowMs: 15 * 60 * 1000, max: 60, standardHeaders: true, legacyHeaders: false }), handle(async (req, res) => {
+  router.get('/members/verify/:memberNumber', rateLimit({ windowMs: 15 * 60 * 1000, max: 600, standardHeaders: true, legacyHeaders: false }), handle(async (req, res) => {
     const number = String(req.params.memberNumber).trim().toUpperCase();
     const student = await store.find('students', (s) => String(s.memberNumber || '').toUpperCase() === number);
     if (!student || student.membershipStatus !== 'active') return res.status(404).json({ message: 'This membership ID could not be verified.' });

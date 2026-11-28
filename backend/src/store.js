@@ -2,9 +2,23 @@ import { randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { ensureSchema, getPool, tableName } from './db.js';
 
+/*
+ * A busy moment or a sleeping database can make a new connection time out. The query has not been
+ * sent at that point, so it is safe to try again.
+ */
+const NOT_SENT = /connection terminated due to connection timeout|timeout exceeded when trying to connect/i;
+const withConnection = async (run, tries = 3) => {
+  try { return await run(); }
+  catch (error) {
+    if (tries <= 1 || !NOT_SENT.test(error.message)) throw error;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    return withConnection(run, tries - 1);
+  }
+};
+
 const query = async (text, params) => {
   await ensureSchema();
-  return getPool().query(text, params);
+  return withConnection(() => getPool().query(text, params));
 };
 
 /** Holds the list of changes made while a request is being handled, for the audit log. */
@@ -44,6 +58,22 @@ export const store = {
     );
     const data = rows.map((row) => row.data);
     return forward ? data : data.reverse();
+  },
+  /** Looks up an account by email using the database index, instead of reading every account. */
+  async byEmail(collection, email) {
+    const { rows } = await query(`SELECT data FROM ${tableName(collection)} WHERE lower(data->>'email') = $1 AND coalesce(data->>'email', '') <> '' LIMIT 1`, [String(email || '').trim().toLowerCase()]);
+    return rows[0]?.data;
+  },
+  /** Atomically adds a value to a list field, so two people acting at once cannot erase each other. */
+  async addToSet(collection, id, field, value) {
+    const { rows } = await query(
+      `UPDATE ${tableName(collection)}
+         SET data = jsonb_set(data, ARRAY[$2::text], coalesce(data->($2::text), '[]'::jsonb) || to_jsonb($3::text), true)
+       WHERE id = $1 AND NOT coalesce(data->($2::text), '[]'::jsonb) ? $3::text
+       RETURNING data`,
+      [String(id), field, String(value)],
+    );
+    return rows[0]?.data || this.get(collection, id);
   },
   async find(collection, predicate) {
     return (await this.all(collection)).find(predicate);

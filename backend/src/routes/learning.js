@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { store } from '../store.js';
 import { auth, activeMember, isActiveMember } from '../lib/session.js';
+import { nameKey, tidyName } from '../services/definitions.js';
 import { notify } from '../services/notifications.js';
 import { handle, text, validate } from '../lib/validation.js';
 import { readStoredFile, receiveFile, removeFile, saveFile } from '../services/storage.js';
@@ -12,8 +13,8 @@ export const LEVELS = ['Year 1', 'Year 2', 'Year 3', 'Year 4'];
 export const EXAM_TYPES = ['Test', 'Exam'];
 
 const group = { program: text(150), semester: z.enum(SEMESTERS), level: z.enum(LEVELS), examType: z.enum(EXAM_TYPES) };
-const paperShape = z.object({ ...group, course: text(150), year: z.string().trim().regex(/^$|^\d{4}(\/\d{4})?$/, 'Use a year such as 2025 or 2025/2026.').optional() });
-const courseKey = (c) => [c.program, c.semester, c.level, c.examType, c.course.toLowerCase()].join('|');
+const paperShape = z.object({ ...group, course: text(150), newCourse: z.enum(['true']).optional(), year: z.string().trim().regex(/^$|^\d{4}(\/\d{4})?$/, 'Use a year such as 2025 or 2025/2026.').optional() });
+const courseKey = (c) => [c.program, c.semester, c.level, c.examType, nameKey(c.course)].join('|');
 const withoutPath = ({ path, ...paper }) => paper;
 
 export default function learningRoutes() {
@@ -27,16 +28,23 @@ export default function learningRoutes() {
 
   router.post('/past-papers', auth, receiveFile('file', { kinds: ['image', 'document'], maxMb: 25 }), validate(paperShape), handle(async (req, res) => {
     if (!req.file) return res.status(400).json({ message: 'Choose a document or picture to upload.' });
-    // A course typed for the first time is added to the list for the same program, semester, level and exam type.
-    const course = req.body.course.replace(/\s+/g, ' ').trim();
-    const wanted = courseKey({ ...req.body, course });
-    const existing = await store.find('courses', (c) => courseKey(c) === wanted);
-    if (!existing) {
-      const { year, ...details } = req.body;
-      await store.insert('courses', { ...details, course });
-    }
+    // A typed course must be new for this program, semester, level and exam type; a chosen one must exist.
+    const { newCourse, year, ...details } = req.body;
+    const typed = tidyName(details.course);
+    const wanted = courseKey({ ...details, course: typed });
+    const find = async () => (await store.all('courses')).find((c) => courseKey(c) === wanted);
+    let existing = await find();
+    const already = (name) => res.status(409).json({ message: `“${name}” already exists in the system for this program, semester, level and exam type. Choose it from the course dropdown.` });
+    if (newCourse) {
+      if (existing) return already(existing.course);
+      try { existing = await store.insert('courses', { ...details, course: typed, key: wanted }); }
+      catch (error) {
+        if (error.status !== 409) throw error;
+        return already((await find())?.course || typed);
+      }
+    } else if (!existing) return res.status(400).json({ message: 'Choose the course from the dropdown, or choose “Not registered” to add it.' });
     const paper = await store.insert('pastPapers', {
-      ...req.body, course: existing?.course || course, year: req.body.year || '', path: await saveFile('private', req.file.buffer, req.fileType),
+      ...details, course: existing.course, year: year || '', path: await saveFile('private', req.file.buffer, req.fileType),
       mimeType: req.fileType.mime, size: req.file.size, originalName: String(req.file.originalname).replace(/[^\w.\- ()]/g, '_').slice(0, 160), uploadedBy: req.admin.name,
     });
     // Only active members can open past questions, so only they are told.

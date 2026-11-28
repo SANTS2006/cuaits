@@ -1,3 +1,4 @@
+import { findProgram, nameKey, tidyName } from '../services/definitions.js';
 import { notify } from '../services/notifications.js';
 import { DEPARTMENT, FACULTY } from '../lib/members.js';
 /** Executive-only modules: verified students, contributions, records, forms and website content. */
@@ -216,12 +217,18 @@ export default function adminModuleRoutes({ studentView }) {
     return res.status(409).json({ message: 'A program with this name already exists.' });
   };
   router.post('/programs', auth, validate(programShape), handle(async (req, res) => {
-    try { return res.status(201).json({ data: await store.insert('programs', { active: true, ...req.body }) }); }
+    if (await findProgram(req.body.name)) return res.status(409).json({ message: 'A program with this name already exists.' });
+    try { return res.status(201).json({ data: await store.insert('programs', { active: true, ...req.body, name: tidyName(req.body.name), key: nameKey(req.body.name) }) }); }
     catch (error) { return duplicateName(res, error); }
   }));
   router.put('/programs/:id', auth, validate(programShape.partial()), handle(async (req, res) => {
+    const { name } = req.body;
+    if (name) {
+      const same = await findProgram(name);
+      if (same && same._id !== req.params.id) return res.status(409).json({ message: 'A program with this name already exists.' });
+    }
     try {
-      const data = await store.update('programs', req.params.id, req.body);
+      const data = await store.update('programs', req.params.id, { ...req.body, ...(name ? { name: tidyName(name), key: nameKey(name) } : {}) });
       return data ? res.json({ data }) : notFound(res);
     } catch (error) { return duplicateName(res, error); }
   }));

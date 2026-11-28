@@ -3,7 +3,7 @@
  * live on a student record with the same email; it is created the first time they open Membership.
  * Signing in still opens the executive account.
  */
-import bcrypt from 'bcryptjs';
+import bcrypt from './password.js';
 import { randomBytes } from 'node:crypto';
 import { store } from '../store.js';
 

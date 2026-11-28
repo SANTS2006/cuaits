@@ -1,6 +1,6 @@
 /** Announcements, events, leadership, gallery, products, complaints and contact messages. */
 import { Router } from 'express';
-import rateLimit from 'express-rate-limit';
+import { perPerson } from '../lib/limits.js';
 import { z } from 'zod';
 import { store } from '../store.js';
 import { auth, peekAdmin, readSession, studentAuth } from '../lib/session.js';
@@ -43,7 +43,7 @@ const visibleTo = async (req, items) => {
 
 export default function contentRoutes() {
   const router = Router();
-  const publicLimit = (max) => rateLimit({ windowMs: 15 * 60 * 1000, max, standardHeaders: true, legacyHeaders: false, message: { message: 'Too many submissions. Try again later.' } });
+  const publicLimit = (max) => perPerson(max, 'Too many submissions. Try again later.');
 
   /** Standard CRUD for content managed by executives. */
   function resource(name, { collection = name, shape, sort, fileField, filter, present, onCreate }) {

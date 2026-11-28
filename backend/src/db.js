@@ -25,7 +25,8 @@ const uniqueFields = {
   pageContent: ['page'],
   verifiedStudents: ['email'],
   subscribers: ['email'],
-  programs: ['name'],
+  programs: ['name', 'key'],
+  courses: ['key'], // one course name for each program, semester, level and exam type
   votes: ['voterKey', 'accountKey'], // one vote per email, and per account, in each election
 };
 
@@ -44,7 +45,7 @@ export const getPool = () => {
   const url = new URL(process.env.DATABASE_URL);
   // Always verify the server certificate on hosted databases.
   if (url.searchParams.has('sslmode')) url.searchParams.set('sslmode', 'verify-full');
-  pool = new pg.Pool({ connectionString: url.toString(), max: 10, idleTimeoutMillis: 30000, connectionTimeoutMillis: 15000 });
+  pool = new pg.Pool({ connectionString: url.toString(), max: Number(process.env.DB_POOL_MAX) || 20, idleTimeoutMillis: 30000, connectionTimeoutMillis: 20000 });
   pool.on('error', (error) => console.error('Idle database connection error:', error.message));
   return pool;
 };

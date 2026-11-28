@@ -1,12 +1,12 @@
 import { needsProfile, realStudentId } from '../lib/members.js';
 import { Router } from 'express';
-import rateLimit from 'express-rate-limit';
-import bcrypt from 'bcryptjs';
+import { passwordGuard, perPerson } from '../lib/limits.js';
+import bcrypt from '../lib/password.js';
 import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { store } from '../store.js';
 import { receiveFile, removeFile, saveFile } from '../services/storage.js';
-import { PROGRAM_MESSAGE, activePrograms, registerProgram } from '../services/definitions.js';
+import { PROGRAM_MESSAGE, activePrograms, createProgram, findProgram } from '../services/definitions.js';
 import { memberRecordFor } from '../lib/memberRecord.js';
 import { googleReady, verifyGoogleCredential } from '../googleAuth.js';
 import { appUrl, sendEmail } from '../lib/mailer.js';
@@ -29,11 +29,14 @@ const newCode = () => {
   while (!/[A-Z]/.test(code) || !/\d/.test(code));
   return code;
 };
-const byEmail = (collection, email) => store.find(collection, (item) => String(item.email).toLowerCase() === email);
+const byEmail = (collection, email) => (collection === 'emailCodes'
+  ? store.find(collection, (item) => String(item.email).toLowerCase() === email)
+  : store.byEmail(collection, email));
+const NO_ACCOUNT_HASH = await bcrypt.hash(randomUUID(), 12);
 export const isVerifiedStudent = async (email) => Boolean(await byEmail('verifiedStudents', email));
 
-const limiter = (max, message) => rateLimit({ windowMs: 15 * 60 * 1000, max, standardHeaders: true, legacyHeaders: false, message: { message } });
-const loginLimit = () => limiter(20, 'Too many sign-in attempts. Try again later.');
+const limiter = (max, message) => perPerson(max, message);
+const loginLimit = passwordGuard;
 
 const adminView = (admin) => ({
   authProvider: admin.authProvider || 'password',
@@ -45,13 +48,21 @@ export default function authRoutes({ studentView, notify }) {
   const router = Router();
   const level = z.enum(['1', '2', '3', '4'], { error: 'Choose your level.' });
   const programName = z.string().trim().min(2, 'Enter your program.').max(150).regex(/\p{L}{2}/u, 'Enter the name of your program.');
-  /** Adds a newly typed program and lets the executives know, so they can tidy or hide it. */
-  const useProgram = async (typed, who) => {
-    const { name, added } = await registerProgram(typed, who);
-    if (added) await notify?.({ audience: 'admins', type: 'account', title: 'New program added', body: `${who} added “${name}” to the programs list.`, href: '/admin/programs' });
+  /**
+   * The program to save. A typed one must be new; a chosen one must be on the list. `current` is what the
+   * person already has, which stays valid.
+   */
+  const useProgram = async (value, isNew, who, current = '') => {
+    if (!isNew) {
+      if (current && value === current) return current;
+      const listed = await findProgram(value);
+      if (listed && listed.active !== false) return listed.name;
+      throw Object.assign(new Error('Choose your program from the dropdown, or choose “Program not seen” to add it.'), { status: 400 });
+    }
+    const name = await createProgram(value, who);
+    await notify?.({ audience: 'admins', type: 'account', title: 'New program added', body: `${who} added “${name}” to the programs list.`, href: '/admin/programs' });
     return name;
   };
-
   router.get('/config', (req, res) => res.json({ googleClientId: process.env.GOOGLE_CLIENT_ID || '' }));
 
   /** One sign-in form serves both executives and students. */
@@ -60,7 +71,8 @@ export default function authRoutes({ studentView, notify }) {
     const admin = allowAdmin ? await byEmail('admins', email) : null;
     const student = !admin && allowStudent ? await byEmail('students', email) : null;
     const account = admin || student;
-    if (!account || !(await bcrypt.compare(password, account.password))) return res.status(401).json({ message: 'Invalid email or password.' });
+    const matches = await bcrypt.compare(password, account?.password || NO_ACCOUNT_HASH);
+    if (!account || !matches) return res.status(401).json({ message: 'Invalid email or password.' });
     const role = admin ? 'admin' : 'student';
     res.json({ role, token: signSession(account, role, remember), ...(admin ? { admin: adminView(admin) } : { student: studentView(student) }) });
   });
@@ -220,9 +232,13 @@ export default function authRoutes({ studentView, notify }) {
   router.get('/student/me', studentAuth, (req, res) => res.json({ student: ownView(req.student) }));
   router.patch('/admin/me', auth, receiveFile('photo', { kinds: ['image'], maxMb: 5 }), validate(z.object({
     name: text(100), studentId: z.string().trim().max(100).optional(), phone: optionalPhone, removePhoto: z.enum(['true']).optional(),
-    programme: programName.optional(), level: level.optional(),
+    programme: programName.optional(), level: level.optional(), newProgram: z.enum(['true']).optional(),
   })), handle(async (req, res) => {
-    const { removePhoto, programme, level: chosenLevel, ...patch } = req.body;
+    const { removePhoto, programme: wanted, newProgram, level: chosenLevel, ...patch } = req.body;
+    // The program is checked first, so a refused one leaves nothing half saved.
+    const mine = (await store.all('students')).find((s) => String(s.email).toLowerCase() === String(req.admin.email).toLowerCase());
+    const locked = Boolean(mine?.registrationCompletedAt || mine?.memberNumber);
+    const programme = wanted && !locked ? await useProgram(wanted, Boolean(newProgram), req.admin.name, mine?.programme) : '';
     const previous = req.admin.photo || '';
     if (req.file) patch.photo = await saveFile('profiles', req.file.buffer, req.fileType);
     else if (removePhoto) patch.photo = '';
@@ -238,7 +254,7 @@ export default function authRoutes({ studentView, notify }) {
       const own = { fullName: updated.name, phone: updated.phone || record.phone || '' };
       const wanted = String(updated.studentId || '').toLowerCase();
       if (wanted && !(await store.find('students', (s) => s._id !== record._id && String(s.studentId || '').toLowerCase() === wanted))) own.studentId = updated.studentId;
-      if (programme) own.programme = await useProgram(programme, updated.name);
+      if (programme) own.programme = programme;
       if (chosenLevel) own.level = chosenLevel;
       await store.update('students', record._id, own);
     }
@@ -247,7 +263,7 @@ export default function authRoutes({ studentView, notify }) {
   // Sessions are stateless; this records the sign-out in the audit log.
   router.post('/signout', (req, res) => res.status(204).end());
   router.post('/student/complete-profile', studentAuth, validate(z.object({
-    studentId: text(100), phone: phoneNumber, programme: programName, level,
+    studentId: text(100), phone: phoneNumber, programme: programName, level, newProgram: z.boolean().optional(),
   })), handle(async (req, res) => {
     if (!needsProfile(req.student)) return res.status(409).json({ message: 'Your profile is already complete.' });
     // A student ID that is already set cannot be changed here.
@@ -255,7 +271,7 @@ export default function authRoutes({ studentView, notify }) {
     if (/^G-\d+$/.test(studentId)) return res.status(400).json({ message: 'Enter your university student ID.' });
     const taken = await store.find('students', (s) => s._id !== req.student._id && String(s.studentId || '').toLowerCase() === studentId.toLowerCase());
     if (taken) return res.status(409).json({ message: 'Another account already uses this student ID.' });
-    const programme = await useProgram(req.body.programme, req.student.fullName);
+    const programme = await useProgram(req.body.programme, req.body.newProgram, req.student.fullName);
     const updated = await store.update('students', req.student._id, { studentId, phone: req.body.phone, programme, level: req.body.level });
     res.json({ student: studentView(updated) });
   }));

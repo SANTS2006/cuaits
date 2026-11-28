@@ -28,8 +28,10 @@ export default function AdminSettings() {
   };
   // Executives are students too: their study and membership details come from their member record.
   const [member, setMember] = useState(null);
+  const [newProgram, setNewProgram] = useState(false);
   const loadMember = () => api("/auth/admin/member").then(({ student }) => {
     setMember(student);
+    setNewProgram(false);
     setForm((f) => (f ? { ...f, programme: student.programme || "", level: String(student.level || "") } : f));
   }).catch((err) => toast.error(err.message));
   const loaded = Boolean(form);
@@ -61,6 +63,7 @@ export default function AdminSettings() {
       const body = new FormData();
       // Program and level are sent only when set.
       Object.entries(form).forEach(([key, value]) => { if (value.trim() || !["programme", "level"].includes(key)) body.append(key, value.trim()); });
+      if (newProgram && form.programme.trim()) body.append("newProgram", "true");
       if (file) body.append("photo", file);
       else if (removePhoto) body.append("removePhoto", "true");
       const data = await apiForm("/auth/admin/me", { method: "PATCH", body });
@@ -99,7 +102,7 @@ export default function AdminSettings() {
               <Input id="me-department" label="Department" disabled value={DEPARTMENT} />
               {registered
                 ? <Input id="me-program" label="Program" disabled value={member?.programme || ""} hint="Taken from your membership record." />
-                : member && <ProgramField required={false} value={form.programme} onChange={(value) => setForm((f) => ({ ...f, programme: value }))} />}
+                : member && <ProgramField required={false} value={form.programme} onChange={(value, isNew) => { setNewProgram(Boolean(isNew)); setForm((f) => ({ ...f, programme: value })); }} />}
               {member && <LevelField required={false} disabled={registered} value={form.level} onChange={(value) => setForm((f) => ({ ...f, level: value }))} />}
               <Input id="me-phone" label="Phone number" type="tel" value={form.phone} onChange={set("phone")} />
               <Input id="me-email" label="Email" disabled value={getUser("admin")?.email || admin.email || ""} hint="Use “Change email” to update it." />

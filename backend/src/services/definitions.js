@@ -81,22 +81,28 @@ function upgrade(form) {
   return { ...form, fields: fields.map((f) => (/next of kin/i.test(f.label) && pick(f.id) ? { ...f, label: pick(f.id).label } : f)) };
 }
 
-/**
- * The stored name for a program a student typed. One that is not listed yet is added to the Programs
- * page and the dropdown. Matching ignores capital letters and extra spaces, so it is not added twice.
- */
-export async function registerProgram(typed, addedBy) {
-  const name = String(typed).replace(/\s+/g, ' ').trim();
-  const find = async () => (await store.all('programs')).find((p) => p.name.toLowerCase() === name.toLowerCase());
-  const existing = await find();
-  if (existing) return { name: existing.name, added: false };
+/** Names that differ only in capitals, spacing or punctuation count as the same ("B.Sc. IT" and "BSc IT"). */
+export const nameKey = (value) => String(value || '').toLowerCase().replace(/&/g, 'and').replace(/[\s.,'’_()\-]+/g, '');
+export const tidyName = (value) => String(value || '').replace(/\s+/g, ' ').trim();
+export const findProgram = async (value) => (await store.all('programs')).find((p) => nameKey(p.name) === nameKey(value));
+
+const taken = (program) => Object.assign(new Error(program.active === false
+  ? `“${program.name}” already exists in the system but is not open for selection. Contact an executive.`
+  : `“${program.name}” already exists in the system. Choose it from the dropdown.`), { status: 409 });
+
+/** Adds a program that someone typed. An existing one is refused, so the list never holds it twice. */
+export async function createProgram(typed, addedBy) {
+  const name = tidyName(typed);
+  const existing = await findProgram(name);
+  if (existing) throw taken(existing);
   try {
-    await store.insert('programs', { name, code: '', department: 'Technology and Engineering', active: true, addedBy });
-    return { name, added: true };
+    await store.insert('programs', { name, key: nameKey(name), code: '', department: 'Technology and Engineering', active: true, addedBy });
   } catch (error) {
+    // Someone else added the same name at the same moment; the database allows only one.
     if (error.status !== 409) throw error;
-    return { name: (await find()).name, added: false };
+    throw taken((await findProgram(name)) || { name });
   }
+  return name;
 }
 
 export async function getForm(key) {

@@ -5,7 +5,7 @@
  */
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
-import bcrypt from 'bcryptjs';
+import bcrypt from '../lib/password.js';
 import { z } from 'zod';
 import { store } from '../store.js';
 import { auth, superAdminOnly } from '../lib/session.js';

@@ -170,7 +170,7 @@ export function CompleteProfile() {
       <form onSubmit={submit}>
         <Field label="Student ID" icon={<FaIdCard />} required maxLength={100} readOnly={Boolean(student.studentId)} value={form.studentId} onChange={set("studentId")} placeholder="Enter your student ID" />
         <Field label="Phone number" type="tel" icon={<FaPhone />} required autoComplete="tel" value={form.phone} onChange={set("phone")} placeholder="Enter your phone number" />
-        <ProgramField value={form.programme} onChange={(value) => setForm((c) => ({ ...c, programme: value }))} />
+        <ProgramField value={form.programme} onChange={(value, isNew) => setForm((c) => ({ ...c, programme: value, newProgram: isNew }))} />
         <LevelField value={form.level} onChange={(value) => setForm((c) => ({ ...c, level: value }))} />
         <Submit busy={busy}>Save and continue</Submit>
       </form>

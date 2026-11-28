@@ -5,6 +5,7 @@ import { Download, FileImage, FileText, Trash2, Upload } from "lucide-react";
 import { api, apiForm, downloadFile } from "../lib/api";
 import { getRole, getUser } from "../lib/session";
 import { usePrograms } from "../lib/programs";
+import { findName } from "../lib/names";
 import { PageLoader } from "../components/Loaders";
 import { FileDrop } from "../components/FileDrop";
 import { MembersOnly } from "../components/MembersOnly";
@@ -43,6 +44,9 @@ export function AdminPastQuestions() {
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value, ...(["program", "semester", "level", "examType"].includes(key) ? { course: "", newCourse: "" } : {}) }));
   const ready = form.program && form.semester && form.level && form.examType;
   const matching = courses.filter((c) => c.program === form.program && c.semester === form.semester && c.level === form.level && c.examType === form.examType);
+  const duplicate = form.course === NOT_REGISTERED ? findName(matching.map((c) => c.course), form.newCourse) : "";
+  const courseProblem = duplicate ? `“${duplicate}” already exists in the system. Choose it from the course dropdown.` : "";
+  useEffect(() => { document.getElementById("pq-new")?.setCustomValidity(courseProblem); });
 
   const submit = async (event) => {
     event.preventDefault();
@@ -51,6 +55,7 @@ export function AdminPastQuestions() {
       const body = new FormData();
       const { course, newCourse, ...rest } = form;
       Object.entries({ ...rest, course: course === NOT_REGISTERED ? newCourse.trim() : course }).forEach(([k, v]) => body.append(k, v));
+      if (course === NOT_REGISTERED) body.append("newCourse", "true");
       body.append("file", file);
       await apiForm("/past-papers", { body });
       toast.success("Past question uploaded");

@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import app from './app.js';
-import { ensureSchema } from './db.js';
+import { closeDatabase, ensureSchema } from './db.js';
 import { store } from './store.js';
 import { saveAdmin } from './bootstrap.js';
 const { sendDonationReminders } = await import('./routes/donations.js');
@@ -33,6 +33,20 @@ setInterval(remind, 6 * 60 * 60 * 1000).unref();
 // Catches payments whose webhook or return redirect never arrived.
 setInterval(() => reconcilePendingPayments().catch((error) => console.error('Payment check failed:', error.message)), 5 * 60 * 1000).unref();
 
-app.listen(port, isProd ? '0.0.0.0' : '127.0.0.1', () => {
+const server = app.listen(port, isProd ? '0.0.0.0' : '127.0.0.1', () => {
   console.log(`CUAITS listening on port ${port} (${isProd ? 'production' : 'development'})`);
 });
+// Idle connections outlive the hosting proxy's, which avoids dropped requests under load.
+server.keepAliveTimeout = 65 * 1000;
+server.headersTimeout = 70 * 1000;
+
+// One failed background task must not take the whole site down for everyone.
+process.on('unhandledRejection', (error) => console.error('Unhandled error:', error?.message || error));
+
+// On a redeploy, requests already in progress are allowed to finish.
+for (const signal of ['SIGTERM', 'SIGINT']) {
+  process.once(signal, () => {
+    server.close(() => closeDatabase().finally(() => process.exit(0)));
+    setTimeout(() => process.exit(0), 10 * 1000).unref();
+  });
+}
