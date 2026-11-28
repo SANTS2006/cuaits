@@ -909,14 +909,12 @@ input::-webkit-calendar-picker-indicator { width: 20px; height: 20px; opacity: 1
 .cms-plain-top:has(.cms-section) { padding-top: var(--header-h); }
 .cms-plain-top:has(.cms-section) + main { padding-top: 0; }
 
-/* ---------- Full association name beside the logo ---------- */
-.brand-full { display: none; flex-direction: column; font-size: 0.74rem; font-weight: 800; line-height: 1.2; letter-spacing: 0.01em; white-space: nowrap; }
-@media (min-width: 768px) { .site-brand .brand-short, .console-brand .brand-short { display: none; } .brand-full { display: flex; } }
+/* ---------- Full association name in the dashboard top bar (desktop and computer screens) ---------- */
+.console-fullname { display: none; }
+@media (min-width: 992px) {
+  .console-fullname { display: block; min-width: 0; line-height: 1.2; font-size: clamp(0.92rem, 1.35vw, 1.2rem); font-weight: 800; color: var(--text-primary); }
+}
 .site-brand { flex: none; }
-.console-brand .brand-full { color: #fff; font-size: 0.8rem; }
-/* The sidebar keeps the full name on every size, because it has room when open. */
-.console-brand .brand-short { display: none; }
-.console-brand .brand-full { display: flex; }
 @media (min-width: 1200px) and (max-width: 1439px) {
   .site-header .site-navbar-modern { gap: 8px; padding-inline: 14px; }
   .site-links { gap: 0; }

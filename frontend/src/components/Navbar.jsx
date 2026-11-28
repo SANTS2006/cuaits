@@ -1,4 +1,3 @@
-import BrandName from "./BrandName";
 import { CircleUserRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
@@ -87,7 +86,7 @@ export default function Navbar() {
       <nav className="site-navbar-modern" aria-label="Main">
         <Link to="/" className="site-brand">
           <img src={logo} alt="" width={42} height={42} />
-          <BrandName />
+          <strong>CUAITS</strong>
         </Link>
         <div className="site-links d-none d-xl-flex">{links}</div>
         <div className="site-nav-actions">

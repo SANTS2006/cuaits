@@ -1,4 +1,3 @@
-import BrandName from "./BrandName";
 import { disablePush } from "../lib/push";
 import { Globe } from "lucide-react";
 /** Pieces shared by the student and executive areas. */
@@ -24,7 +23,7 @@ export function SidebarBrand({ to }) {
   return (
     <Link to={to} className="console-brand">
       <img src={logo} alt="" width={40} height={40} />
-      <BrandName />
+      <strong>CUAITS</strong>
     </Link>
   );
 }
@@ -35,7 +34,10 @@ export const WebsiteLink = () => (
 
 /** Logo shown beside the menu button on small screens. */
 export const TopbarLogo = ({ to }) => (
-  <Link to={to} className="console-topbar-logo" aria-label="CUAITS dashboard"><img src={logo} alt="" width={34} height={34} /></Link>
+  <>
+    <Link to={to} className="console-topbar-logo" aria-label="CUAITS dashboard"><img src={logo} alt="" width={34} height={34} /></Link>
+    <span className="console-fullname">Central University Association Of IT Students</span>
+  </>
 );
 
 export function SidebarProfile({ name, email, studentId, programme, role, photo, to }) {
