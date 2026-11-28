@@ -64,8 +64,9 @@ export function useLogout() {
     setSigningOut(true);
     // Stops this device receiving this account's notifications, while the session still exists.
     disablePush().catch(() => {});
-    post("/auth/signout").catch(() => {});
     setTimeout(() => {
+      // Sent just before the session is forgotten here, so the server ends it too.
+      post("/auth/signout").catch(() => {});
       navigate("/", { replace: true });
       clearSession();
       toast.info("Signed out", "See you soon");

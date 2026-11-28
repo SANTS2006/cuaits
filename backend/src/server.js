@@ -33,6 +33,9 @@ setInterval(remind, 6 * 60 * 60 * 1000).unref();
 // Remembered submissions are only needed for a day.
 setInterval(() => store.removeOlderThan('idempotency', new Date(Date.now() - 24 * 60 * 60 * 1000)).catch((error) => console.error('Old request keys were not cleared:', error.message)), 60 * 60 * 1000).unref();
 
+// A signed-out token only has to be remembered until it would have expired (30 days at most).
+setInterval(() => store.removeOlderThan('revokedSessions', new Date(Date.now() - 31 * 24 * 60 * 60 * 1000)).catch((error) => console.error('Old sign-outs were not cleared:', error.message)), 24 * 60 * 60 * 1000).unref();
+
 // Catches payments whose webhook or return redirect never arrived.
 setInterval(() => reconcilePendingPayments().catch((error) => console.error('Payment check failed:', error.message)), 5 * 60 * 1000).unref();
 

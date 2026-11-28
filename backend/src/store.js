@@ -23,7 +23,7 @@ const query = async (text, params) => {
 
 /** Holds the list of changes made while a request is being handled, for the audit log. */
 export const activity = new AsyncLocalStorage();
-const UNTRACKED = new Set(['auditLogs', 'quizzes', 'idempotency', 'notifications', 'votes', 'communityMessages', 'communityKeys', 'communityFiles', 'communityRoom', 'pushSubscriptions', 'pushKeys']);
+const UNTRACKED = new Set(['auditLogs', 'quizzes', 'idempotency', 'moneyEvents', 'revokedSessions', 'notifications', 'votes', 'communityMessages', 'communityKeys', 'communityFiles', 'communityRoom', 'pushSubscriptions', 'pushKeys']);
 const track = (collection, operation, record, fields) => {
   const changes = activity.getStore();
   if (!changes || !record || UNTRACKED.has(collection) || changes.length >= 50) return;

@@ -17,6 +17,8 @@ import learningRoutes from './routes/learning.js';
 import communityRoutes from './routes/community.js';
 import donationRoutes from './routes/donations.js';
 import quizRoutes from './routes/quizzes.js';
+import quizPaymentRoutes from './routes/quizPayments.js';
+import { originGuard } from './lib/security.js';
 import { idempotency } from './lib/idempotency.js';
 import auditRoutes, { auditTrail } from './services/audit.js';
 import authRoutes from './routes/auth.js';
@@ -63,6 +65,9 @@ app.use((req, res, next) => { res.set('Permissions-Policy', 'camera=(), micropho
 
 const allowedOrigins = (process.env.CORS_ORIGIN || (isProd ? 'https://cuaits.onrender.com' : 'https://cuaits.onrender.com,http://localhost:5173')).split(',').map((o) => o.trim()).filter(Boolean);
 app.use('/api', cors({ origin: allowedOrigins }));
+app.use('/api', originGuard(allowedOrigins));
+// Query strings are read as plain text only, never as nested objects or lists.
+app.set('query parser', 'simple');
 
 // Only the path is logged: query strings can carry private checkout keys.
 morgan.token('path', (req) => (req.originalUrl || req.url).split('?')[0]);
@@ -102,6 +107,7 @@ app.use('/api/v1', learningRoutes());
 app.use('/api/v1', communityRoutes());
 app.use('/api/v1', donationRoutes());
 app.use('/api/v1', quizRoutes());
+app.use('/api/v1', quizPaymentRoutes());
 app.use('/api/v1/auth', authRoutes({ studentView, notify }));
 app.use('/api/v1/notifications', notificationRoutes());
 app.use('/api/v1', contentRoutes());

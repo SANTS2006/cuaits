@@ -1,4 +1,6 @@
 import jwt from 'jsonwebtoken';
+import { randomUUID } from 'node:crypto';
+import { isRevoked } from './revoked.js';
 import { store } from '../store.js';
 import { needsProfile } from './members.js';
 import { memberRecordFor } from './memberRecord.js';
@@ -10,7 +12,7 @@ const PROFILE_MESSAGE = 'Complete your profile first.';
 
 /** "Remember me" keeps a session for 30 days; otherwise it lasts 8 hours. */
 export const signSession = (account, type, remember = false) => jwt.sign(
-  { id: account._id, type, v: account.tokenVersion || 0, ...(account.role ? { role: account.role } : {}) },
+  { id: account._id, type, v: account.tokenVersion || 0, jti: randomUUID(), ...(account.role ? { role: account.role } : {}) },
   process.env.JWT_SECRET,
   { expiresIn: remember ? '30d' : '8h', algorithm: 'HS256' },
 );
@@ -20,6 +22,7 @@ export const readSession = async (req) => {
   if (scheme !== 'Bearer' || !token) return null;
   let payload;
   try { payload = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] }); } catch { return null; }
+  if (await isRevoked(payload.jti)) return null;
   const type = payload.type === 'student' ? 'student' : 'admin';
   const account = await store.get(type === 'student' ? 'students' : 'admins', payload.id);
   // Changing the password bumps tokenVersion, which signs out every older session.

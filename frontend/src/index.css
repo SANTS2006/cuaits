@@ -216,3 +216,7 @@ html, body, #root {
 .quiz-choices li { padding: .45rem .7rem; border-radius: 8px; border: 1px solid var(--border); margin-bottom: .3rem; }
 .quiz-choices li.is-answer { border-color: #1e8e5a; background: rgba(30, 142, 90, .12); }
 .quiz-choices li.is-mistake { border-color: #c0392b; background: rgba(192, 57, 43, .12); }
+
+.quiz-price { display: flex; gap: .75rem; align-items: flex-end; flex-wrap: wrap; }
+.quiz-price > div { flex: 1; min-width: 200px; }
+.quiz-fee { font-size: 2rem; font-weight: 800; margin: .25rem 0 .75rem; }

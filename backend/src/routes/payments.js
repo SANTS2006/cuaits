@@ -14,6 +14,7 @@ import { createPayout, getBalance, getPayout, monimeReady, toMinorUnits } from '
 import { releaseStock, reconcilePendingPayments } from '../services/payments.js';
 import { sendEmail } from '../lib/mailer.js';
 import { notify } from '../services/notifications.js';
+import { logQuizMoney, quizFunds } from '../services/quizMoney.js';
 
 export const PROVIDERS = { m17: 'Orange Money', m18: 'Afrimoney (Africell)' };
 const HANGING_AFTER = 30 * 60 * 1000;
@@ -38,7 +39,7 @@ const common = (record) => ({
 
 async function transactions() {
   const fees = (await store.all('formFees')).map((f) => ({
-    ...common(f), type: f.purpose === 'idCard' ? 'ID card' : 'Registration form', purpose: f.title || (f.purpose === 'idCard' ? 'ID card fee' : 'Membership form fee'),
+    ...common(f), type: f.purpose === 'quiz' ? 'Quiz access' : f.purpose === 'idCard' ? 'ID card' : 'Registration form', purpose: f.title || (f.purpose === 'idCard' ? 'ID card fee' : 'Membership form fee'),
     payer: f.studentName || '', email: f.studentEmail || '', studentId: f.studentId || '', phone: '',
   }));
   const orders = (await store.all('orders')).map((o) => ({
@@ -91,6 +92,9 @@ export async function donationFunds() {
 
 /** Marks the original payment once its refund has really happened (or failed). */
 async function settleRefund(payout) {
+  if (payout?.fund === 'quiz') {
+    await logQuizMoney(`${payout.purpose === 'refund' ? 'Refund' : 'Withdrawal'} ${payout.status}`, `${payout.accountName} · ${payout.phone}${payout.failureReason ? ` · ${payout.failureReason}` : ''}`, { by: payout.requestedBy, amount: payout.amount, refId: payout._id });
+  }
   if (payout?.purpose !== 'refund') return payout;
   const { collection, id } = payout.refundOf;
   const record = await store.get(collection, id);
@@ -105,6 +109,8 @@ async function markRefunded(collection, record, by, note = '') {
     status: 'refunded', refundStatus: 'completed', refundedAt: new Date().toISOString(), refundedBy: by, refundNote: note,
   });
   if (!done) return;
+  // Refunding the quiz fee also closes Quiz for that person.
+  if (done.purpose === 'quiz') await logQuizMoney('Refund completed', `${done.studentName} · ${done.receipt}${note ? ` · ${note}` : ''}`, { by, amount: done.amount, refId: done._id });
   // Stock returns to the shop, and a refunded recurring donation stops its reminders.
   if (collection === 'orders') await releaseStock(done);
   if (collection === 'donations') await store.update(collection, done._id, { recurringStopped: true });
@@ -186,13 +192,16 @@ export default function paymentRoutes() {
   let queue = Promise.resolve(); // One withdrawal is handled at a time.
   router.post('/payouts', auth, superAdminOnly, withdrawLimit, validate(z.object({
     accountId: text(80), amount: z.coerce.number().min(1, 'The smallest withdrawal is SLE 1.').max(1e7),
-    password: z.string().min(1, 'Enter your password.').max(200), requestId: z.uuid(), fund: z.enum(['general', 'donations']).default('general'),
+    password: z.string().min(1, 'Enter your password.').max(200), requestId: z.uuid(), fund: z.enum(['general', 'donations', 'quiz']).default('general'),
   })), handle(async (req, res) => {
     const task = queue.then(async () => {
       const { accountId, password, requestId } = req.body;
       const amount = Math.round(req.body.amount * 100) / 100;
       if (!monimeReady()) return res.status(503).json({ message: 'Monime is not configured.' });
-      if (!(await bcrypt.compare(password, req.admin.password))) return res.status(400).json({ message: 'Your password is not correct.' });
+      if (!(await bcrypt.compare(password, req.admin.password))) {
+        if (req.body.fund === 'quiz') await logQuizMoney('Withdrawal blocked', 'Wrong password', { by: req.admin.name, amount });
+        return res.status(400).json({ message: 'Your password is not correct.' });
+      }
       const account = await store.get('payoutAccounts', accountId);
       if (!account) return res.status(404).json({ message: 'Choose a saved mobile money number.' });
       const payouts = await store.all('payouts');
@@ -204,10 +213,15 @@ export default function paymentRoutes() {
         const { totals } = await donationFunds();
         if (amount > totals.available) return res.status(400).json({ message: `Only SLE ${totals.available.toLocaleString('en-US')} of donations is available.` });
       }
+      if (req.body.fund === 'quiz') {
+        const { totals } = await quizFunds();
+        if (amount > totals.available) return res.status(400).json({ message: `Only SLE ${totals.available.toLocaleString('en-US')} of quiz money is available.` });
+      }
       const saved = await store.insert('payouts', {
         requestId, amount, currency: 'SLE', provider: account.provider, providerName: PROVIDERS[account.provider],
         fund: req.body.fund, purpose: 'withdrawal', phone: account.phone, accountName: account.name, status: 'sending', monimeId: '', failureReason: '', requestedBy: req.admin.name,
       });
+      if (saved.fund === 'quiz') await logQuizMoney('Withdrawal requested', `${saved.accountName} · ${saved.phone}`, { by: req.admin.name, amount, refId: saved._id });
       const data = await send(saved);
       await notify({ audience: 'admins', type: 'payment', title: `Withdrawal ${data.status}`, body: `${req.admin.name} requested SLE ${amount.toLocaleString('en-US')} to ${account.phone}.`, href: '/admin/payments', refId: data._id });
       return res.status(201).json({ data });
@@ -246,7 +260,7 @@ export default function paymentRoutes() {
       const payout = await store.insert('payouts', {
         requestId, amount, currency: 'SLE', provider, providerName: PROVIDERS[provider], phone, note,
         accountName: record.studentName || record.customerName || 'Refund', status: 'sending', monimeId: '', failureReason: '', requestedBy: req.admin.name,
-        purpose: 'refund', fund: source === 'donation' ? 'donations' : 'general', refundOf: { collection, id },
+        purpose: 'refund', fund: source === 'donation' ? 'donations' : record.purpose === 'quiz' ? 'quiz' : 'general', refundOf: { collection, id },
       });
       await store.update(collection, id, { refundStatus: 'pending' });
       const data = await send(payout);

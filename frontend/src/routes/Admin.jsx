@@ -463,6 +463,7 @@ const sidebarNav = [
   { to: "/admin/orders", label: "Orders", icon: <FaBox />, key: "orders", badgeFrom: "orders" },
   { to: "/admin/payments", label: "Payments and funds", icon: <FaHandHoldingUsd />, key: "payments" },
   { to: "/admin/donations", label: "Donations", icon: <HeartHandshake size="1em" />, key: "donations" },
+  { to: "/admin/quiz-payments", label: "Quiz payments", icon: <PenLine size="1em" />, key: "quiz-payments" },
   { to: "/admin/contributions", label: "Contributions", icon: <FaHandHoldingUsd />, key: "contributions" },
   { to: "/admin/records", label: "Records", icon: <FaFolderOpen />, key: "records" },
   { section: "Inbox" },

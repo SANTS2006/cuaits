@@ -15,7 +15,7 @@ import { useToast } from "../components/UI";
 import { useSeo } from "../lib/seo";
 import logo from "../assets/cuaits logo.jpeg";
 
-const safeNext = (next) => (next && next.startsWith("/") && !next.startsWith("//") ? next : "");
+const safeNext = (next) => (next && /^\/(?![/\\])/.test(next) ? next : "");
 const withNext = (path, next) => (next ? `${path}?next=${encodeURIComponent(next)}` : path);
 
 function AuthShell({ title, subtitle, error, notice, children }) {

@@ -148,13 +148,13 @@ export default function membershipRoutes() {
   router.post('/student/form-fees/:id/cancel', memberAuth, ownFee, handle(async (req, res) => res.json({ data: await cancelCheckout('formFees', req.fee) })));
 
   router.get('/form-fees', auth, handle(async (req, res) => {
-    const data = await withPayerProfile((await store.all('formFees')).reverse());
+    const data = await withPayerProfile((await store.all('formFees')).filter((f) => f.purpose !== 'quiz').reverse());
     const paid = data.filter((f) => f.status === 'paid');
     res.json({ data, summary: { total: data.length, paid: paid.length, pending: data.filter((f) => f.status === 'pending').length, revenue: paid.reduce((t, f) => t + Number(f.amount), 0) } });
   }));
   router.patch('/form-fees/:id', auth, validate(z.object({ status: z.enum(['paid', 'cancelled']).optional(), adminNotes: z.string().max(2000).optional() })), handle(async (req, res) => {
     let fee = await store.get('formFees', req.params.id);
-    if (!fee) return res.status(404).json({ message: 'Not found.' });
+    if (!fee || fee.purpose === 'quiz') return res.status(404).json({ message: 'Not found.' });
     const { status, adminNotes } = req.body;
     if (status && status !== fee.status) {
       if (fee.status !== 'pending') return res.status(400).json({ message: `A ${fee.status} payment cannot be marked ${status}.` });
@@ -218,7 +218,7 @@ export default function membershipRoutes() {
     }));
 
   /* ---------- Members and ID cards ---------- */
-  router.get('/members/verify/:memberNumber', rateLimit({ windowMs: 15 * 60 * 1000, max: 600, standardHeaders: true, legacyHeaders: false }), handle(async (req, res) => {
+  router.get('/members/verify/:memberNumber', rateLimit({ windowMs: 15 * 60 * 1000, max: 100, standardHeaders: true, legacyHeaders: false, message: { message: 'Too many checks. Try again later.' } }), handle(async (req, res) => {
     const number = String(req.params.memberNumber).trim().toUpperCase();
     const student = await store.find('students', (s) => String(s.memberNumber || '').toUpperCase() === number);
     if (!student || student.membershipStatus !== 'active') return res.status(404).json({ message: 'This membership ID could not be verified.' });

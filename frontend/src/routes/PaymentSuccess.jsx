@@ -32,6 +32,7 @@ export default function PaymentSuccess() {
   const { loading, fee, error } = state;
   const paid = fee?.status === "paid";
   const card = fee?.purpose === "idCard";
+  const quiz = fee?.purpose === "quiz";
   const executive = getRole() === "admin";
   const membership = executive ? "/admin/membership" : "/dashboard/membership";
   return (
@@ -43,8 +44,8 @@ export default function PaymentSuccess() {
             <h1>Payment successful</h1>
             <p>We received your payment of <strong>SLE {Number(fee.amount).toLocaleString()}</strong> for {fee.title || "CUAITS"}.</p>
             <dl><div><dt>Receipt number</dt><dd>{fee.receipt}</dd></div></dl>
-            <Link className="ui-btn ui-btn-primary ui-btn-lg" to={membership}>
-              <span>{card ? "Go to my membership" : "Fill the registration form"}</span> <ArrowRight size={18} aria-hidden="true" />
+            <Link className="ui-btn ui-btn-primary ui-btn-lg" to={quiz ? (executive ? "/admin/quiz" : "/dashboard/quiz") : membership}>
+              <span>{quiz ? "Open Quiz" : card ? "Go to my membership" : "Fill the registration form"}</span> <ArrowRight size={18} aria-hidden="true" />
             </Link>
           </>
         ) : (

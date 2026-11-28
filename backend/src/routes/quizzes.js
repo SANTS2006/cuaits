@@ -14,6 +14,7 @@ import { createQueue } from '../lib/jobs.js';
 import { detectType, uploadBudget } from '../services/storage.js';
 import { textFromFile } from '../services/emailImport.js';
 import { markEssays, quizReady, writeQuestions } from '../services/quizAI.js';
+import { ACCESS_MESSAGES, quizAccess } from '../services/quizMoney.js';
 
 const number = (name, fallback) => Number(process.env[name]) || fallback;
 const MAX_FILES = 5;
@@ -147,10 +148,14 @@ export default function quizRoutes() {
   const signedIn = handle(async (req, res, next) => {
     const session = await readSession(req);
     if (!session) return res.status(401).json({ message: 'Sign in to use quizzes.' });
+    req.session = session;
     req.account = session.account;
     return next();
   });
-  router.use('/quizzes', signedIn);
+  router.use('/quizzes', signedIn, handle(async (req, res, next) => {
+    const { state } = await quizAccess(req.session);
+    return state === 'open' ? next() : res.status(403).json({ code: `quiz-${state}`, message: ACCESS_MESSAGES[state] });
+  }));
 
   /** Another person's quiz is reported as missing, so its existence is not revealed. */
   const own = handle(async (req, res, next) => {

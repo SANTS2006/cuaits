@@ -65,7 +65,8 @@ export function RequireStudent() {
     if (token) studentApi("/auth/student/me").then((x) => updateSession("student", { user: x.student })).catch(() => {});
   }, [token]);
   const here = encodeURIComponent(loc.pathname + loc.search);
-  if (!token && getToken("admin") && loc.pathname === "/dashboard/membership") return <Navigate to={`/admin/membership${loc.search}`} replace />;
+  // Pages that executives have too: payment and notification links open the executive copy.
+  if (!token && getToken("admin") && ["/dashboard/membership", "/dashboard/quiz"].includes(loc.pathname)) return <Navigate to={`${loc.pathname.replace("/dashboard", "/admin")}${loc.search}`} replace />;
   if (!token) return <Navigate to={`/login?next=${here}`} replace />;
   const completing = loc.pathname === "/complete-profile";
   if (student?.needsProfile && !completing) return <Navigate to={`/complete-profile?next=${here}`} replace />;

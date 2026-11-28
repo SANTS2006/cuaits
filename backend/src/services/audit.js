@@ -51,6 +51,8 @@ const RULES = [
   ['PUT', /^\/elections\//, 'voting', 'Changed election settings'],
   ['DELETE', /^\/elections\//, 'voting', 'Deleted an election'],
   ['POST', /^\/refunds$/, 'payment', 'Requested a refund'],
+  ['POST', /^\/quiz-access\/pay$/, 'payment', 'Started the quiz payment'],
+  ['PUT', /^\/quiz-payments\/price$/, 'payment', 'Changed the quiz price'],
   [null, /^\/blogs/, 'content', 'Changed a blog article'],
   ['PUT', /^\/page-content\//, 'content', 'Changed website page content'],
   ['POST', /^\/content-media$/, 'content', 'Uploaded website media'],

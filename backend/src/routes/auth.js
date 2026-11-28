@@ -1,6 +1,8 @@
 import { needsProfile, realStudentId } from '../lib/members.js';
 import { Router } from 'express';
 import { passwordGuard, perPerson } from '../lib/limits.js';
+import jwt from 'jsonwebtoken';
+import { revoke } from '../lib/revoked.js';
 import bcrypt from '../lib/password.js';
 import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
@@ -260,8 +262,16 @@ export default function authRoutes({ studentView, notify }) {
     }
     res.json({ admin: adminView(updated) });
   }));
-  // Sessions are stateless; this records the sign-out in the audit log.
-  router.post('/signout', (req, res) => res.status(204).end());
+  // Ends this session on the server, so a copy of its token stops working too.
+  router.post('/signout', handle(async (req, res) => {
+    const [scheme, token] = String(req.headers.authorization || '').split(' ');
+    if (scheme === 'Bearer' && token) {
+      let payload;
+      try { payload = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] }); } catch { payload = null; }
+      if (payload?.jti) await revoke(payload.jti);
+    }
+    res.status(204).end();
+  }));
   router.post('/student/complete-profile', studentAuth, validate(z.object({
     studentId: text(100), phone: phoneNumber, programme: programName, level, newProgram: z.boolean().optional(),
   })), handle(async (req, res) => {
