@@ -36,11 +36,12 @@ const formShape = z.object({
   fields: z.array(z.object({
     id: z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,39}$/),
     label: text(120),
-    type: z.enum(['text', 'textarea', 'email', 'phone', 'date', 'number', 'select', 'multiselect', 'photo']),
+    type: z.enum(['text', 'textarea', 'email', 'phone', 'date', 'number', 'select', 'multiselect', 'photo', 'signature']),
     required: z.boolean(),
     enabled: z.boolean(),
     options: z.array(z.string().trim().min(1).max(80)).max(30).default([]),
-  })).min(1).max(60).refine((fields) => new Set(fields.map((f) => f.id)).size === fields.length, 'Field names must be unique.'),
+  })).min(1).max(60).refine((fields) => new Set(fields.map((f) => f.id)).size === fields.length, 'Field names must be unique.')
+    .refine((fields) => fields.filter((f) => f.type === 'signature').length <= 1, 'You can add one more signature field.'),
 });
 
 const templateImage = z.string().regex(/^\/uploads\/templates\/[\w-]+\.(jpg|png|webp)$/, 'Upload the picture again.');

@@ -272,7 +272,7 @@ export function FormBuilderPage({ formKey, heading, note }) {
           <div className="col-md-8"><Input id={`${formKey}-title`} label="Title" required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></div>
           {formKey !== "nomination" && <div className="col-md-4"><Input id={`${formKey}-price`} label="Price (SLE)" type="number" step="0.01" required value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} hint="Enter 0 for free." /></div>}
         </div>
-        <FieldBuilder allowToggle fields={form.fields} onChange={(fields) => setForm({ ...form, fields })} types={formKey === "idCard" ? ["text"] : ["text", "textarea", "number", "date", "phone", "email", "select"]} />
+        <FieldBuilder allowToggle fields={form.fields} onChange={(fields) => setForm({ ...form, fields })} types={formKey === "idCard" ? ["text"] : ["text", "textarea", "number", "date", "phone", "email", "select", "signature"]} />
         <div className="mt-3"><Button type="submit" icon={<FaSave />} loading={saving}>Save changes</Button></div>
       </form>
     </Card>

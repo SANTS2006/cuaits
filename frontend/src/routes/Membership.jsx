@@ -504,9 +504,12 @@ function CuaitsPaperForm({
       </label>
 
       {custom.length > 0 && (!studentLocked || showAnswers) && <h3>Additional Information</h3>}
-      {studentLocked && showAnswers && custom.map((f) => <PaperLine key={f.id} label={f.label} readOnly value={[].concat(form[f.id] || []).join(", ")} onChange={() => {}} />)}
+      {studentLocked && showAnswers && custom.map((f) => (f.type === "signature"
+        ? <SignaturePad key={f.id} label={f.label} readOnly value={form[f.id] || ""} onChange={() => {}} />
+        : <PaperLine key={f.id} label={f.label} readOnly value={[].concat(form[f.id] || []).join(", ")} onChange={() => {}} />))}
       {!studentLocked && custom.map((f) => {
         const shared = { required: f.required, value: form[f.id] || "", onChange: set(f.id) };
+        if (f.type === "signature") return <SignaturePad key={f.id} label={f.label} required={f.required} value={form[f.id] || ""} onChange={(value) => set(f.id)({ target: { value } })} />;
         if (f.type === "select") return <PaperTicks key={f.id} label={f.label} name={f.id} options={f.options || []} {...shared} />;
         if (f.type === "textarea") return <label key={f.id} className="paper-area"><span>{f.label}</span><textarea rows={4} maxLength={2000} placeholder={`Enter your ${f.label.toLowerCase()}`} {...shared} /></label>;
         return <PaperLine key={f.id} label={f.label} type={f.type === "phone" ? "tel" : f.type} placeholder={`Enter your ${f.label.toLowerCase()}`} {...(f.type === "email" ? { pattern: EMAIL_PATTERN, title: EMAIL_NOTE } : {})} {...shared} />;

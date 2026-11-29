@@ -82,7 +82,6 @@ function NewQuiz({ limits, ready, onCreated }) {
           <SelectMenu label="Difficulty" required value={labelOf(LEVELS, difficulty)} options={LEVELS.map(([, l]) => l)} onChange={(label) => setDifficulty(valueOf(LEVELS, label))} />
         </div>
         <Input id="quiz-title" label="Title (optional)" maxLength={150} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="For example, Database Systems revision" />
-        <p className="quiz-note">The text of your files, and your essay answers, are sent to an AI service (currently Google’s free Gemini service, which may use them to improve its products). CUAITS does not save your files. Do not upload private or personal documents, or put personal details in answers. AI can make mistakes, so check answers against your notes.</p>
         {!ready && <p className="quiz-error">Quizzes are not switched on yet. An executive needs to finish setting them up.</p>}
         <Button type="submit" disabled={saving || !ready || !left}>{saving ? "Reading your notes…" : "Create quiz"}</Button>
         <span className="quiz-left">{left} of {limits.daily} left today</span>

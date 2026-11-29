@@ -51,6 +51,11 @@ export function registrationSchema(form) {
   for (const f of form.fields.filter((item) => item.enabled)) {
     let rule;
     if (f.id === 'signature') rule = signature;
+    // An added signature field is drawn and checked in the same way as the applicant's own.
+    else if (f.type === 'signature') {
+      const message = `Sign in the “${f.label}” box.`;
+      rule = z.string({ error: message }).regex(SIGNATURE, message);
+    }
     else if (f.id === 'yearOfAdmission') {
       rule = z.string().trim().regex(/^(19|20)\d{2}$/, 'Enter the year as four digits.').refine((v) => Number(v) <= thisYear(), 'The year of admission cannot be in the future.');
     } else if (f.type === 'email') rule = universityEmail;

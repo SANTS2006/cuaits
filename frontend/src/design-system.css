@@ -250,3 +250,8 @@ svg.lucide { stroke-width: 1.9; }
   .table-filters > .table-filter { min-width: 0; width: 100%; }
   .table-filters:has(> .table-filter .select-menu) { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr)); }
 }
+
+/* ───────── Layer order ─────────
+ * Dialogs sit at 9000. Lists that open from a field or button must be above them, or they open unseen. */
+.select-menu-popup, .rowmenu-menu { z-index: 9500; }
+.confirm-backdrop { z-index: 9600; }

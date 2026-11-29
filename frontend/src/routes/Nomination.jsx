@@ -30,7 +30,10 @@ function startingValues(definition, student) {
   };
   const values = {};
   for (const f of definition.fields.filter((x) => x.enabled !== false)) values[f.id] = known[f.id] || (f.type === "multiselect" ? [] : "");
-  return { ...values, ...readDraft(student._id), photo: "", signature: "" };
+  const start = { ...values, ...readDraft(student._id), photo: "", signature: "" };
+  // Signatures are always drawn fresh and never kept on the device.
+  for (const f of definition.fields) if (f.type === "signature") start[f.id] = "";
+  return start;
 }
 
 function Field({ field, value, onChange, programs }) {
@@ -82,7 +85,8 @@ function Application({ data, onSubmitted }) {
 
   const set = (id) => (value) => setValues((current) => {
     const next = { ...current, [id]: value };
-    const { signature: _signature, photo: _photo, ...draft } = next;
+    const secret = new Set(["signature", "photo", ...definition.fields.filter((f) => f.type === "signature").map((f) => f.id)]);
+    const draft = Object.fromEntries(Object.entries(next).filter(([key]) => !secret.has(key)));
     writeDraft(student._id, draft);
     return next;
   });
@@ -92,7 +96,7 @@ function Application({ data, onSubmitted }) {
   const preview = (event) => {
     event.preventDefault();
     const missing = fields.find((f) => f.required && !["photo", "declarationDate"].includes(f.id) && !String(values[f.id] ?? "").trim());
-    if (missing) { toast.error(missing.id === "signature" ? "Sign in the signature box." : `Complete “${missing.label}”.`); return; }
+    if (missing) { toast.error(missing.id === "signature" || missing.type === "signature" ? `Sign in the “${missing.label}” box.` : `Complete “${missing.label}”.`); return; }
     if (needsPhoto && !photo) { toast.error("Add your passport photograph."); return; }
     if (!declared) { toast.error("Accept the declaration to continue."); return; }
     go("preview");
@@ -148,8 +152,8 @@ function Application({ data, onSubmitted }) {
                 </div>
               );
             }
-            if (f.id === "signature") {
-              return <div key={f.id} className="is-wide"><SignaturePad label={f.label} required={Boolean(f.required)} value={values.signature} onChange={set("signature")} /></div>;
+            if (f.id === "signature" || f.type === "signature") {
+              return <div key={f.id} className="is-wide"><SignaturePad label={f.label} required={Boolean(f.required)} value={values[f.id] || ""} onChange={set(f.id)} /></div>;
             }
             return <div key={f.id} className={f.type === "textarea" || f.type === "multiselect" ? "is-wide" : ""}><Field field={f} value={values[f.id]} onChange={set(f.id)} programs={programs} /></div>;
           })}

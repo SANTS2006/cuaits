@@ -33,7 +33,7 @@ const groups = (s, own) => [
     ["Interests", list(s.interests)], ["Other interest", s.interestOther], ["Skills", s.skills], ["Motivation", s.motivation],
     ["Signature", signature(s.signature)], ["Declaration date", s.declarationDate],
   ]],
-  ["Additional answers", Object.values(s.customFields || {}).map((f) => [f.label, list(f.value)])],
+  ["Additional answers", Object.values(s.customFields || {}).map((f) => [f.label, signature(list(f.value))])],
 ];
 
 export function StudentInfo({ student, own = false }) {

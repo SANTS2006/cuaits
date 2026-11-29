@@ -23,7 +23,8 @@ export const nominationValues = (definition, answers, extra = {}) => sheetValues
  */
 export function NominationDocument({ definition, answers, labels, extra = {}, actions = false, filename = "cuaits-nomination", photoUrl = "" }) {
   const names = labels || Object.fromEntries(definition.fields.filter((f) => f.enabled !== false).map((f) => [f.id, f.label]));
-  const rows = Object.entries(names).filter(([id]) => !["photo", "signature"].includes(id) && shown(answers[id]));
+  const rows = Object.entries(names).filter(([id]) => !["photo", "signature"].includes(id) && shown(answers[id]) && !isDrawnSignature(answers[id]));
+  const added = Object.entries(names).filter(([id]) => id !== "signature" && isDrawnSignature(answers[id]));
   const photo = photoUrl || answers.photo;
   return (
     <div className="nomination-doc">
@@ -36,6 +37,9 @@ export function NominationDocument({ definition, answers, labels, extra = {}, ac
         <dl>
           {rows.map(([id, label]) => <div key={id}><dt>{label}</dt><dd>{shown(answers[id])}</dd></div>)}
         </dl>
+        {added.map(([id, label]) => (
+          <div key={id} className="nomination-signature"><span>{label}</span><img src={answers[id]} alt={label} /></div>
+        ))}
         {answers.signature && (
           <div className="nomination-signature">
             <span>{names.signature || "Signature"}</span>

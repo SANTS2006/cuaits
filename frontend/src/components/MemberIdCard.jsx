@@ -1,3 +1,4 @@
+import { isDrawnSignature } from "../lib/constants";
 import { DownloadPanel } from "./DownloadPanel";
 import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useState } from "react";
@@ -59,7 +60,9 @@ export function MemberIdCard({ student, definition: given, actions = false }) {
   const rows = definition
     ? definition.filter((f) => f.enabled !== false && !["photo", "fullName", "academicYear"].includes(f.id)).map((f) => {
       const known = defaults.find(([id]) => id === f.id);
-      const value = known ? known[2] : custom.find((c) => c.label.toLowerCase() === f.label.toLowerCase())?.value || "—";
+      const added = custom.find((c) => c.label.toLowerCase() === f.label.toLowerCase())?.value;
+      // A signature is never written out as text on a card.
+      const value = known ? known[2] : (isDrawnSignature(added) ? "Signed" : added) || "—";
       return [f.id, f.label, value];
     })
     : defaults;
