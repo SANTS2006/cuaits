@@ -691,7 +691,7 @@ function LeadershipHistory({ items, onArchived }) {
 }
 
 /** Text that may be left empty; numbers, dates and choices are not cleared this way. */
-const isTextField = (f) => !f.select && !f.file && (!f.type || f.type === "text" || f.type === "url");
+const isTextField = (f) => !f.select && !f.file && !f.custom && !f.hidden && (!f.type || f.type === "text" || f.type === "url");
 
 export function AdminResource({ resource }) {
   const meta = resourceMeta[resource] || resourceMeta.announcements;

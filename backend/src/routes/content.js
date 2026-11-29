@@ -18,6 +18,7 @@ const newest = (key) => (a, b) => new Date(b[key] || b.createdAt) - new Date(a[k
 const flag = z.preprocess((v) => (v === 'true' || v === 'on' ? true : v === 'false' ? false : v), z.boolean());
 const jsonList = (item, max) => z.preprocess((v) => {
   if (typeof v !== 'string') return v;
+  if (!v.trim()) return []; // An emptied list, which older copies of the app send as empty text.
   try { return JSON.parse(v); } catch { return v; }
 }, z.array(item).max(max));
 
