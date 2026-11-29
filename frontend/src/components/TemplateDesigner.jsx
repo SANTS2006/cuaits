@@ -35,7 +35,7 @@ export default function TemplateDesigner({ formKey, definition, onSaved }) {
   const pageRef = useRef(null);
   const fields = placeableFields(definition, formKey);
   const sample = sheetValues(SAMPLE_STUDENT, definition, { photo: SAMPLE_PHOTO });
-  const noun = formKey === "idCard" ? "ID card" : "registration form";
+  const noun = formKey === "idCard" ? "ID card" : formKey === "nomination" ? "nomination form" : "registration form";
   const current = template.pages[page];
   const active = template.placements.find((p) => p.id === selected);
   const activeField = fields.find((f) => f.id === active?.field);

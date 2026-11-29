@@ -40,8 +40,10 @@ const startCheckout = async (fee, student, title) => {
 /** Builds validation from the form the executives have configured. */
 /** A signature drawn on screen, stored as a small PNG. */
 export const SIGNATURE = /^data:image\/png;base64,[A-Za-z0-9+/=]{100,150000}$/;
-const signature = z.string().regex(SIGNATURE, 'Sign in the signature box.');
+const signature = z.string({ error: 'Sign in the signature box.' }).regex(SIGNATURE, 'Sign in the signature box.');
 const thisYear = () => new Date().getFullYear();
+/** A field left out altogether is reported by its name, like an empty one. */
+const missing = (f) => ({ error: `${f.label} is required.` });
 
 export function registrationSchema(form) {
   const shape = {};
@@ -61,10 +63,10 @@ export function registrationSchema(form) {
         catch { return value.split('|').map((item) => item.trim()).filter(Boolean); }
       }, z.array(z.string().max(80)).max(30));
     } else if (f.type === 'select' && f.options?.length) rule = z.enum(f.options, { error: `Choose a valid ${f.label}.` });
-    else if (f.type === 'number') rule = z.string().trim().regex(/^-?\d+(\.\d+)?$/, `${f.label} must be a number.`);
-    else if (f.type === 'date') rule = z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, `Choose a valid ${f.label}.`);
-    else if (f.type === 'photo') rule = z.string().max(500);
-    else rule = z.string().trim().min(1, `${f.label} is required.`).max(f.type === 'textarea' ? 2000 : 300);
+    else if (f.type === 'number') rule = z.string(missing(f)).trim().regex(/^-?\d+(\.\d+)?$/, `${f.label} must be a number.`);
+    else if (f.type === 'date') rule = z.string(missing(f)).trim().regex(/^\d{4}-\d{2}-\d{2}$/, `Choose a valid ${f.label}.`);
+    else if (f.type === 'photo') rule = z.string(missing(f)).max(500);
+    else rule = z.string(missing(f)).trim().min(1, `${f.label} is required.`).max(f.type === 'textarea' ? 2000 : 300);
     const required = f.required && f.type !== 'multiselect';
     const target = f.builtin ? shape : custom;
     target[f.id] = required ? rule : rule.optional();
@@ -148,13 +150,13 @@ export default function membershipRoutes() {
   router.post('/student/form-fees/:id/cancel', memberAuth, ownFee, handle(async (req, res) => res.json({ data: await cancelCheckout('formFees', req.fee) })));
 
   router.get('/form-fees', auth, handle(async (req, res) => {
-    const data = await withPayerProfile((await store.all('formFees')).filter((f) => f.purpose !== 'quiz').reverse());
+    const data = await withPayerProfile((await store.all('formFees')).filter((f) => !['quiz', 'nomination'].includes(f.purpose)).reverse());
     const paid = data.filter((f) => f.status === 'paid');
     res.json({ data, summary: { total: data.length, paid: paid.length, pending: data.filter((f) => f.status === 'pending').length, revenue: paid.reduce((t, f) => t + Number(f.amount), 0) } });
   }));
   router.patch('/form-fees/:id', auth, validate(z.object({ status: z.enum(['paid', 'cancelled']).optional(), adminNotes: z.string().max(2000).optional() })), handle(async (req, res) => {
     let fee = await store.get('formFees', req.params.id);
-    if (!fee || fee.purpose === 'quiz') return res.status(404).json({ message: 'Not found.' });
+    if (!fee || ['quiz', 'nomination'].includes(fee.purpose)) return res.status(404).json({ message: 'Not found.' });
     const { status, adminNotes } = req.body;
     if (status && status !== fee.status) {
       if (fee.status !== 'pending') return res.status(400).json({ message: `A ${fee.status} payment cannot be marked ${status}.` });

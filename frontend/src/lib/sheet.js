@@ -11,6 +11,9 @@ const EXTRA = {
     ["interestOther", "Other interest"], ["memberNumber", "Official: membership number"], ["approvedBy", "Official: approved by"],
     ["officialPosition", "Official: position"], ["officialSignature", "Official: signature"], ["officialDate", "Official: date"],
   ],
+  nomination: [
+    ["formNumber", "Official: form reference"], ["academicYear", "Academic year"],
+  ],
   idCard: [["memberNumber", "Membership number"], ["expiryDate", "Expiry date"], ["qr", "Verification QR code"]],
 };
 
@@ -52,6 +55,7 @@ export function sheetValues(student = {}, definition, overrides = {}) {
 }
 
 export const SAMPLE_STUDENT = {
+  cgpa: "3.8", positionsHeld: "Class representative", vision: "A stronger and more active association.", manifesto: "Mentoring, workshops and open accounts.", formNumber: "PNF-2026-SAMPLE",
   fullName: "Aminata Sample Kamara", firstName: "Aminata", middleName: "Sample", surname: "Kamara", yearOfAdmission: "2024", sex: "Female", maritalStatus: "Single", dateOfBirth: "2003-05-14", nationality: "Sierra Leonean",
   religion: "Christianity", studentId: "CU-2024-0001", programme: "BSc Information Technology", level: "2", modeOfStudy: "Full-time",
   universityEmail: "aminata.kamara@central.edu.sl", phone: "+232 76 000 000", alternativePhone: "+232 77 000 000",

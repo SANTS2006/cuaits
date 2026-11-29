@@ -7,7 +7,7 @@ import { store } from '../store.js';
 import { getCheckoutSession } from '../monime.js';
 import { sendEmail, appUrl } from '../lib/mailer.js';
 import { notify } from './notifications.js';
-import { QUIZ_PURPOSE, logQuizMoney } from './quizMoney.js';
+import { FUNDS, logMoney } from './funds.js';
 
 const KINDS = {
   orders: { label: 'order', studentPage: '/dashboard/orders', adminPage: '/admin/orders' },
@@ -26,7 +26,7 @@ export async function cancelPending(collection, record, monimeStatus = 'cancelle
   const cancelled = await store.transition(collection, record._id, 'pending', { status: 'cancelled', monimeStatus, cancelledAt: new Date().toISOString() });
   if (!cancelled) return store.get(collection, record._id);
   if (collection === 'orders') await releaseStock(cancelled);
-  if (cancelled.purpose === QUIZ_PURPOSE) await logQuizMoney(`Payment ${['failed', 'expired'].includes(monimeStatus) ? monimeStatus : 'cancelled'}`, `${cancelled.studentName} · ${cancelled.receipt}`, { amount: cancelled.amount, refId: cancelled._id });
+  if (FUNDS[cancelled.purpose]) await logMoney(cancelled.purpose, `Payment ${['failed', 'expired'].includes(monimeStatus) ? monimeStatus : 'cancelled'}`, `${cancelled.studentName} · ${cancelled.receipt}`, { amount: cancelled.amount, refId: cancelled._id });
   return cancelled;
 }
 
@@ -38,9 +38,12 @@ export async function markPaid(collection, record, { transactionRef, confirmedBy
     ...(confirmedBy === 'Monime' ? { monimeStatus: 'completed' } : {}),
   });
   if (!paid) return store.get(collection, record._id);
-  const quiz = paid.purpose === QUIZ_PURPOSE;
-  const kind = quiz ? { label: 'quiz access', studentPage: '/dashboard/quiz', adminPage: '/admin/quiz-payments' } : KINDS[collection];
-  if (quiz) await logQuizMoney('Payment received', `${paid.studentName} · ${paid.receipt}`, { by: confirmedBy, amount: paid.amount, refId: paid._id });
+  const special = {
+    quiz: { label: 'quiz access', studentPage: '/dashboard/quiz', adminPage: '/admin/quiz-payments' },
+    nomination: { label: 'nomination form', studentPage: '/dashboard/nomination', adminPage: '/admin/nomination-payments' },
+  }[paid.purpose];
+  const kind = special || KINDS[collection];
+  if (special) await logMoney(paid.purpose, 'Payment received', `${paid.studentName} · ${paid.receipt}`, { by: confirmedBy, amount: paid.amount, refId: paid._id });
   const payer = paid.studentName || paid.customerName || 'A customer';
   await notify({ audience: 'admins', type: 'payment', title: 'Payment received', body: `${payer} paid ${money(paid)} for ${kind.label} ${paid.receipt}.`, href: kind.adminPage, refId: paid._id });
   if (paid.studentRef) {

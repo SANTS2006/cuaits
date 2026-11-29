@@ -18,7 +18,7 @@ export const isPushEndpoint = (value) => {
 export const endpointHash = (endpoint) => createHash('sha256').update(endpoint).digest('hex');
 
 /* These can be personal, so the lock screen does not show their details. */
-const PRIVATE_TYPES = new Set(['complaint', 'message', 'payment', 'account', 'id-card', 'donation']);
+const PRIVATE_TYPES = new Set(['complaint', 'message', 'payment', 'account', 'id-card', 'donation', 'nomination']);
 
 let keys;
 export function vapidKeys() {

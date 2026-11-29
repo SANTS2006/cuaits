@@ -10,6 +10,8 @@ import { quizReady } from '../services/quizAI.js';
 import { quizAccess, quizFunds, quizPrice } from '../services/quizMoney.js';
 import { donationFunds } from './payments.js';
 import { electionSummaryFor, openElectionCount } from './elections.js';
+import { isNominationOpen, nominationSettings, nominationStanding } from './nominations.js';
+import { fundSummary } from '../services/funds.js';
 
 const daysAgo = (days) => new Date(Date.now() - days * 24 * 60 * 60 * 1000);
 const newest = (key) => (a, b) => new Date(b[key] || b.createdAt) - new Date(a[key] || a.createdAt);
@@ -35,7 +37,7 @@ export default function dashboardRoutes() {
       store.where('orders', 'studentRef', student._id),
     ]);
     const payments = [
-      ...fees.map((f) => ({ ...f, label: f.purpose === 'quiz' ? 'Quiz access' : f.purpose === 'idCard' ? 'ID card' : 'Membership form' })),
+      ...fees.map((f) => ({ ...f, label: f.purpose === 'nomination' ? 'Nomination form' : f.purpose === 'quiz' ? 'Quiz access' : f.purpose === 'idCard' ? 'ID card' : 'Membership form' })),
       ...orders.map((o) => ({ ...o, label: o.productName || 'Shop order' })),
     ];
     const paid = payments.filter((p) => ['paid', 'fulfilled'].includes(p.status));
@@ -51,6 +53,7 @@ export default function dashboardRoutes() {
       pastQuestions: members ? (await store.all('pastPapers')).length : null,
       communityThisWeek: members ? await store.countSince('communityMessages', null, daysAgo(7)) : null,
       elections: await electionSummaryFor(session.account),
+      nomination: await nominationStanding(student).then((n) => ({ state: n.state, price: n.price })),
       payments: {
         total: Math.round(paid.reduce((sum, p) => sum + Number(p.amount || p.total || 0), 0) * 100) / 100,
         count: paid.length,
@@ -79,6 +82,15 @@ export default function dashboardRoutes() {
       blog: { published: blogs.filter((a) => a.status === 'published').length, drafts: blogs.filter((a) => a.status !== 'published').length },
       community: { thisWeek: messages, reported, banned: bans.length },
       elections: { open: await openElectionCount() },
+      nomination: await (async () => {
+        const [settings, applications, money] = await Promise.all([nominationSettings(), store.all('nominations'), fundSummary('nomination')]);
+        const current = applications.filter((n) => n.academicYear === settings.academicYear);
+        return {
+          open: isNominationOpen(settings), academicYear: settings.academicYear, total: current.length,
+          awaiting: current.filter((n) => n.status === 'submitted').length, invited: current.filter((n) => n.status === 'invited').length,
+          approved: current.filter((n) => n.status === 'approved').length, totals: money.totals,
+        };
+      })(),
       moneyActivity: events.reverse().slice(0, 5).map(({ _id, type, detail, amount, by, createdAt }) => ({ _id, type, detail, amount, by, createdAt })),
     });
   }));

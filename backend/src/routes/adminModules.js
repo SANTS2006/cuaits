@@ -200,7 +200,8 @@ export default function adminModuleRoutes({ studentView }) {
     const match = /^\/uploads\/(?:templates|members|profiles)\/[\w-]+\.(jpg|png|webp|gif)$/.exec(path);
     if (!match) return notFound(res);
     // A member's photo and signature are theirs: other students are told the file does not exist.
-    if (session.type !== 'admin' && !path.startsWith('/uploads/templates/') && !JSON.stringify(session.account).includes(JSON.stringify(path))) return notFound(res);
+    if (session.type !== 'admin' && !path.startsWith('/uploads/templates/') && !JSON.stringify(session.account).includes(JSON.stringify(path))
+      && !(await store.where('nominations', 'studentRef', session.account._id)).some((n) => n.answers?.photo === path)) return notFound(res);
     const contents = await readStoredFile(path);
     res.set({ 'Content-Type': `image/${match[1] === 'jpg' ? 'jpeg' : match[1]}`, 'X-Content-Type-Options': 'nosniff' });
     return res.send(contents);

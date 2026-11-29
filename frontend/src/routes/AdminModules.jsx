@@ -234,7 +234,9 @@ export function FormBuilderPage({ formKey, heading, note }) {
     setSaving(true);
     try {
       const fields = form.fields.map(({ id, label, type, required, enabled, options }) => ({ id, label, type, required: Boolean(required), enabled: enabled !== false, options: options || [] }));
-      const result = await send(`/forms/${formKey}`, "PUT", { title: form.title, price: Number(form.price), fields });
+      // The nomination price is set with the opening controls, so the saved one is kept here.
+      const price = formKey === "nomination" ? Number((await api(`/forms/${formKey}`)).data.price) : Number(form.price);
+      const result = await send(`/forms/${formKey}`, "PUT", { title: form.title, price, fields });
       setForm(result.data);
       toast.success("Saved");
     } catch (err) {
@@ -253,7 +255,7 @@ export function FormBuilderPage({ formKey, heading, note }) {
       <form onSubmit={save}>
         <div className="row g-3">
           <div className="col-md-8"><Input id={`${formKey}-title`} label="Title" required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></div>
-          <div className="col-md-4"><Input id={`${formKey}-price`} label="Price (SLE)" type="number" step="0.01" required value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} hint="Enter 0 for free." /></div>
+          {formKey !== "nomination" && <div className="col-md-4"><Input id={`${formKey}-price`} label="Price (SLE)" type="number" step="0.01" required value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} hint="Enter 0 for free." /></div>}
         </div>
         <FieldBuilder allowToggle fields={form.fields} onChange={(fields) => setForm({ ...form, fields })} types={formKey === "idCard" ? ["text"] : ["text", "textarea", "number", "date", "phone", "email", "select"]} />
         <div className="mt-3"><Button type="submit" icon={<FaSave />} loading={saving}>Save changes</Button></div>

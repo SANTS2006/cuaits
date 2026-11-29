@@ -1,3 +1,4 @@
+import { Award } from "lucide-react";
 import { AdminSummary, StudentSummary } from "../components/DashboardSummary";
 import { useLiveRefresh } from "../lib/live";
 import { FileQuestion, HeartHandshake, LayoutTemplate, MessagesSquare, Newspaper, PenLine } from "lucide-react";
@@ -447,6 +448,9 @@ const sidebarNav = [
   { to: "/admin/my-events", label: "My events", icon: <FaCalendarAlt />, key: "my-events" },
   { to: "/admin/my-complaints", label: "My complaints", icon: <FaExclamationTriangle />, key: "my-complaints" },
   { to: "/admin/membership", label: "My membership", icon: <FaIdCard />, key: "my-membership" },
+  { to: "/admin/my-nomination", label: "My nomination", icon: <Award size="1em" />, key: "my-nomination" },
+  { section: "Leadership elections" },
+  { to: "/admin/nominations", label: "Presidential nominations", icon: <Award size="1em" />, key: "nominations" },
   { section: "Content" },
   { to: "/admin/announcements", label: "Announcements", icon: <FaBullhorn />, key: "announcements" },
   { to: "/admin/events", label: "Events", icon: <FaCalendarAlt />, key: "events" },
@@ -468,6 +472,7 @@ const sidebarNav = [
   { to: "/admin/payments", label: "Payments and funds", icon: <FaHandHoldingUsd />, key: "payments" },
   { to: "/admin/donations", label: "Donations", icon: <HeartHandshake size="1em" />, key: "donations" },
   { to: "/admin/quiz-payments", label: "Quiz payments", icon: <PenLine size="1em" />, key: "quiz-payments" },
+  { to: "/admin/nomination-payments", label: "Nomination payments", icon: <Award size="1em" />, key: "nomination-payments" },
   { to: "/admin/contributions", label: "Contributions", icon: <FaHandHoldingUsd />, key: "contributions" },
   { to: "/admin/records", label: "Records", icon: <FaFolderOpen />, key: "records" },
   { section: "Inbox" },

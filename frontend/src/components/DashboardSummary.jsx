@@ -1,7 +1,7 @@
 /** Dashboard summaries for the newer features: quiz, learning, community, payments, donations and more. */
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { BookOpen, ChevronRight, FileQuestion, HandCoins, Heart, IdCard, MessagesSquare, Newspaper, PenLine, Receipt, Users, Vote, Wallet } from "lucide-react";
+import { Award, BookOpen, ChevronRight, FileQuestion, HandCoins, Heart, IdCard, MessagesSquare, Newspaper, PenLine, Receipt, Users, Vote, Wallet } from "lucide-react";
 import { api } from "../lib/api";
 import { useLiveRefresh } from "../lib/live";
 import { Badge } from "./UI";
@@ -48,6 +48,7 @@ const Row = ({ to, title, note, end }) => {
 
 const Heading = ({ title, note }) => <div className="summary-heading"><h2 className="section-title">{title}</h2>{note && <p className="text-muted">{note}</p>}</div>;
 
+const NOMINATION = { closed: "Closed", membership: "Members only", payment: "Open", form: "Ready to fill", submitted: "Awaiting approval", invited: "Interview", approved: "Approved", rejected: "Not approved" };
 const QUIZ_ACCESS = {
   open: (q) => [q.average === null ? "Open" : `${q.average}% average`, q.total ? `${q.total} ${q.total === 1 ? "quiz" : "quizzes"} · best ${q.best ?? 0}% · ${q.leftToday} left today` : `${q.leftToday} of ${q.daily} left today`],
   payment: (q) => ["Not paid yet", `Pay ${money(q.price)} once to open`],
@@ -71,6 +72,7 @@ export function StudentSummary({ executive = false }) {
         <Tile to={`${base}/membership`} icon={IdCard} label="My membership" value={membership.active ? "Active" : "Not active"} note={membership.memberNumber ? `${membership.memberNumber}${membership.expiresAt ? ` · expires ${day(membership.expiresAt)}` : ""}` : "Get your ID card"} />
         <Tile to={`${base}/past-questions`} icon={FileQuestion} label="Past questions" value={data.pastQuestions ?? "Locked"} note={data.pastQuestions === null ? membersOnly : "Available to practise"} />
         <Tile to={`${base}/community`} icon={MessagesSquare} label="Community" value={data.communityThisWeek ?? "Locked"} note={data.communityThisWeek === null ? membersOnly : "Messages in the last 7 days"} />
+        <Tile to={executive ? "/admin/my-nomination" : "/dashboard/nomination"} icon={Award} label="Presidential nomination" value={NOMINATION[data.nomination.state]} note={data.nomination.state === "payment" ? `Form fee ${money(data.nomination.price)}` : "Apply to lead CUAITS"} />
         <Tile to={`${base}/elections`} icon={Vote} label="Elections" value={elections.open} note={elections.open ? `${elections.waiting} waiting for your vote` : "None open now"} />
         <Tile to={`${base}/membership`} icon={Receipt} label="My payments" value={money(payments.total)} note={plural(payments.count, "successful payment")} />
       </div>
@@ -105,6 +107,12 @@ export function AdminSummary() {
         <Tile to="/admin/quiz-payments" icon={BookOpen} label="Quizzes created" value={quiz.created} note={`${quiz.createdThisWeek} in 7 days${quiz.average === null ? "" : ` · ${quiz.average}% average score`}`} />
         <Tile to="/admin/donations" icon={Heart} label="Donations received" value={money(donations.totals.received)} note={`${plural(donations.count, "donation")} · ${plural(donations.donors, "donor")}`} />
         <Tile to="/admin/donations" icon={Wallet} label="Donations available" value={money(donations.totals.available)} note={`${money(donations.totals.withdrawn)} withdrawn`} />
+      </div>
+      <Heading title="Presidential nominations" />
+      <div className="summary-grid">
+        <Tile to="/admin/nominations" icon={Award} label={`Nominations ${data.nomination.academicYear}`} value={data.nomination.open ? "Open" : "Closed"} note={`${plural(data.nomination.total, "form")} · ${data.nomination.approved} approved`} />
+        <Tile to="/admin/nominations" icon={Users} label="Awaiting review" value={data.nomination.awaiting} note={`${data.nomination.invited} invited for interview`} />
+        <Tile to="/admin/nomination-payments" icon={Wallet} label="Nomination money available" value={money(data.nomination.totals.available)} note={`${money(data.nomination.totals.received)} received`} />
       </div>
       <Heading title="Members and content" />
       <div className="summary-grid">

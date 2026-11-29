@@ -1,7 +1,7 @@
 import { StudentSummary } from "../components/DashboardSummary";
 import { LevelField, levelName } from "../components/StudyFields";
 import { useLiveRefresh } from "../lib/live";
-import { FileQuestion, MessagesSquare, PenLine } from "lucide-react";
+import { Award, FileQuestion, MessagesSquare, PenLine } from "lucide-react";
 import { WebsiteLink } from "../components/ConsoleParts";
 import { Card } from "../components/UI";
 import { DEPARTMENT } from "../lib/constants";
@@ -67,7 +67,7 @@ export function RequireStudent() {
   }, [token]);
   const here = encodeURIComponent(loc.pathname + loc.search);
   // Pages that executives have too: payment and notification links open the executive copy.
-  if (!token && getToken("admin") && ["/dashboard/membership", "/dashboard/quiz"].includes(loc.pathname)) return <Navigate to={`${loc.pathname.replace("/dashboard", "/admin")}${loc.search}`} replace />;
+  if (!token && getToken("admin") && ["/dashboard/membership", "/dashboard/quiz", "/dashboard/nomination"].includes(loc.pathname)) return <Navigate to={`${loc.pathname.replace("/dashboard", "/admin").replace("/admin/nomination", "/admin/my-nomination")}${loc.search}`} replace />;
   if (!token) return <Navigate to={`/login?next=${here}`} replace />;
   const completing = loc.pathname === "/complete-profile";
   if (student?.needsProfile && !completing) return <Navigate to={`/complete-profile?next=${here}`} replace />;
@@ -112,6 +112,7 @@ const sidebarNav = [
   { to: "/dashboard/community", label: "Community", icon: <MessagesSquare size="1em" />, key: "community" },
   { section: "Services" },
   { to: "/dashboard/membership", label: "Membership", icon: <FaIdCard />, key: "membership" },
+  { to: "/dashboard/nomination", label: "Presidential nomination", icon: <Award size="1em" />, key: "nomination" },
   { to: "/dashboard/complaints", label: "My complaints", icon: <FaExclamationTriangle />, key: "complaints", badgeFrom: "complaints" },
   { section: "Account" },
   { to: "/dashboard/settings", label: "Settings", icon: <FaCog />, key: "settings" },

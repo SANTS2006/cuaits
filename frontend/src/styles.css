@@ -1130,3 +1130,53 @@ body { overflow-wrap: break-word; }
 /* Donor pictures fill their frame exactly, however tall or wide the original is. */
 .donor > span { position: relative; }
 .donor > span > img { position: absolute; inset: 0; width: 100% !important; height: 100% !important; border-radius: inherit; }
+
+/* ---------- Presidential Nomination ---------- */
+.nomination-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 12px 16px; align-items: start; }
+.nomination-form > * { min-width: 0; }
+.nomination-form > .is-wide { grid-column: 1 / -1; }
+.nomination-declare { display: flex; gap: 10px; align-items: flex-start; }
+.nomination-declare input { margin-top: 5px; flex: none; }
+.nomination-ticks { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.nomination-ticks legend { font-size: 0.9rem; font-weight: 600; }
+.nomination-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
+.nomination-head > div { min-width: 0; overflow-wrap: anywhere; }
+.nomination-steps { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.nomination-steps li { flex: 1 1 160px; padding: 10px 12px; border: 1px solid var(--border); border-top: 4px solid var(--border-strong); border-radius: 10px; font-weight: 600; font-size: 0.9rem; }
+.nomination-steps li.is-done { border-top-color: #1e8e5a; }
+.nomination-doc, .nomination-review { display: grid; gap: 14px; min-width: 0; }
+.nomination-doc { margin: 10px 0 14px; }
+.nomination-answers { padding: 16px; border: 1px solid var(--border); border-radius: 14px; }
+.nomination-answers h3 { font-size: 1.05rem; }
+.nomination-photo { width: 110px; height: 132px; object-fit: cover; object-position: 50% 20%; border-radius: 10px; margin-bottom: 10px; }
+:is(.nomination-answers, .nomination-interview) :is(dl, div) { min-width: 0; }
+.nomination-answers dl, .nomination-interview { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 8px; margin: 0; }
+:is(.nomination-answers, .nomination-interview) dl > div, .nomination-interview > div { padding: 9px 12px; border: 1px solid var(--border); border-radius: 10px; }
+:is(.nomination-answers dt, .nomination-interview dt) { font-size: 0.74rem; font-weight: 700; color: var(--text-secondary); }
+:is(.nomination-answers dd, .nomination-interview dd) { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.nomination-signature { margin-top: 12px; display: grid; gap: 4px; }
+.nomination-signature img { width: auto; max-width: min(260px, 100%); max-height: 80px; object-fit: contain; background: #fff; border-radius: 6px; padding: 4px; }
+.nomination-note, .nomination-instructions { white-space: pre-wrap; }
+.nomination-history { padding-left: 1.1rem; font-size: 0.85rem; color: var(--text-secondary); }
+/* Messages keep their lines, as written in an invitation. */
+.notification-detail p, .notif-detail p, article p.notification-body { white-space: pre-wrap; }
+
+/* ---------- Filters sit close together on small screens ---------- */
+@media (max-width: 640px) {
+  .table-filters { gap: 8px; padding: 10px; }
+  .table-filters > * { flex: 0 0 auto !important; min-height: 0; margin: 0 !important; }
+  .table-filters .ui-field, .table-filters .select-menu, .table-filters .table-filter { flex: 0 0 auto !important; min-height: 0; margin: 0; gap: 3px; }
+  .table-filters .ui-field-label, .table-filters .table-filter > span { margin: 0 0 2px; font-size: 0.72rem; }
+  .table-filters :is(.ui-input, .ui-select, .select-menu-trigger, input, select) { min-height: 40px; height: 40px; padding-top: 0.35rem; padding-bottom: 0.35rem; }
+  .table-filters > .table-search { height: 40px; flex: 0 0 40px !important; }
+  .table-filters > .table-search input { height: 36px; min-height: 36px; }
+}
+/* Two filters to a row where they fit, with the search box and Clear button across the top and bottom. */
+@media (max-width: 640px) {
+  .table-filters { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr)); align-items: end; }
+  .table-filters > :is(.table-search, .table-clear) { grid-column: 1 / -1; }
+  .table-filters > .table-filter { min-width: 0; width: 100%; }
+}
+/* Date boxes stay inside their own column. */
+.table-filter :is(input, select) { min-width: 0; max-width: 100%; box-sizing: border-box; }
+@media (max-width: 640px) { .table-filter input[type="date"] { display: block; width: 100% !important; padding-left: 8px; padding-right: 4px; -webkit-appearance: none; appearance: none; } }

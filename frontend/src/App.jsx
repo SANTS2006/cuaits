@@ -19,6 +19,9 @@ const AdminPastQuestions = lazyPage(() => import("./routes/PastQuestions"), "Adm
 const StudentPastQuestions = lazyPage(() => import("./routes/PastQuestions"), "StudentPastQuestions");
 const QuizDetail = lazyPage(() => import("./routes/Quiz"), "QuizDetail");
 const QuizHome = lazyPage(() => import("./routes/Quiz"), "QuizHome");
+const AdminNominations = lazyPage(() => import("./routes/AdminNominations"));
+const AdminNominationPayments = lazyPage(() => import("./routes/AdminNominationPayments"));
+const NominationPage = lazyPage(() => import("./routes/Nomination"));
 const AdminQuizPayments = lazyPage(() => import("./routes/AdminQuizPayments"));
 const Community = lazyPage(() => import("./routes/Community"));
 const BlogArticle = lazyPage(() => import("./routes/Blog"), "BlogArticle");
@@ -138,6 +141,10 @@ function App() {
         <Route path="payments" element={<AdminPayments />} />
         <Route path="donations" element={<AdminDonations />} />
         <Route path="quiz-payments" element={<AdminQuizPayments />} />
+        <Route path="nominations" element={<><Tabs items={[["/admin/nominations", "Payments and aspirants"], ["/admin/nominations/form", "Presidential form"]]} /><AdminNominations /></>} />
+        <Route path="nominations/form" element={<><Tabs items={[["/admin/nominations", "Payments and aspirants"], ["/admin/nominations/form", "Presidential form"]]} /><FormBuilderPage formKey="nomination" heading="Presidential nomination form" note="Upload a picture of your form above and place each field on it. Rename, add, hide or remove the fields below. The price and opening are set under Payments and aspirants." /></>} />
+        <Route path="nomination-payments" element={<AdminNominationPayments />} />
+        <Route path="my-nomination" element={<NominationPage />} />
         <Route path="blog" element={<AdminBlog />} />
         <Route path="blog/:id" element={<AdminBlogEditor />} />
         <Route path="page-builder" element={<AdminPageBuilder />} />
@@ -167,6 +174,7 @@ function App() {
         <Route path="community" element={<Community />} />
         <Route path="quiz" element={<QuizGate><QuizHome /></QuizGate>} />
         <Route path="quiz/:id" element={<QuizGate><QuizDetail /></QuizGate>} />
+        <Route path="nomination" element={<NominationPage />} />
         <Route path="elections" element={<StudentElections />} />
         <Route path="membership" element={<StudentMembership />} />
         <Route path="complaints" element={<StudentComplaints />} />
