@@ -944,7 +944,7 @@ input::-webkit-calendar-picker-indicator { width: 20px; height: 20px; opacity: 1
   .admin-v2-main, .admin-v2-content { min-width: 0; max-width: 100%; }
   .admin-v2-content :is(.row) { margin-inline: calc(var(--bs-gutter-x, 1.5rem) * -0.5); }
   .admin-v2-content img, .site-page img, .admin-v2-content video { max-width: 100%; }
-  .admin-v2-content :is(h1, h2, h3, h4, p, dd, .ui-pageheader-title), .site-page :is(h1, h2, h3, h4, p, li, dd) { overflow-wrap: anywhere; }
+  .admin-v2-content :is(h1, h2, h3, h4, p, dd, .ui-pageheader-title), .site-page :is(h1, h2, h3, h4, p, li, dd) { overflow-wrap: break-word; }
   .ui-pageheader { flex-wrap: wrap; }
   .ui-pageheader-action, .ui-pageheader-action > * { max-width: 100%; flex-wrap: wrap; }
   .notif-dropdown { position: fixed; top: 64px; left: 8px; right: 8px; width: auto; }
@@ -1103,12 +1103,30 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .user-avatar { position: relative; }
 .user-avatar > img { position: absolute; inset: 0; width: 100% !important; height: 100% !important; }
 .user-avatar:has(> img) { width: var(--size); height: var(--size); min-width: var(--size); }
-main p > strong, .admin-v2-content p > strong, .ui-pageheader-desc strong { overflow-wrap: anywhere; }
+main p > strong, .admin-v2-content p > strong, .ui-pageheader-desc strong { overflow-wrap: break-word; }
 /* A very long word, address or reference number wraps instead of running off the screen. (Table cells stay on one line.) */
 body { overflow-wrap: break-word; }
-:is(.modern-card, .exec-card, .article-card, .shop-card, .summary-tile, .complaint-card, .detail-article, .article-body, .blk-card, .ui-card, .dash-panel, .quiz-card, .paper-item) :is(h1, h2, h3, h4, h5, p, a, strong, span, small, em, li, dd) { overflow-wrap: anywhere; }
-.page-hero :is(h1, p), .ui-pageheader :is(h1, p) { overflow-wrap: anywhere; }
+:is(.modern-card, .exec-card, .article-card, .shop-card, .summary-tile, .complaint-card, .detail-article, .article-body, .blk-card, .quiz-card, .paper-item) :is(h1, h2, h3, h4, h5, p, a, strong, span, small, em, li, dd) { overflow-wrap: anywhere; }
+.page-hero :is(h1, p), .ui-pageheader :is(h1, p) { overflow-wrap: break-word; }
 .dash-activity-body { min-width: 0; } .dash-activity-body :is(p, span) { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
 .ui-datatable .ui-empty, .ui-datatable .ui-empty :is(h3, h4, h5, p, div, strong, span) { white-space: normal; overflow-wrap: anywhere; }
 @media (min-width: 641px) { .ui-datatable .ui-empty { position: sticky; left: 0; max-width: min(100%, 88vw); } }
 .ui-pagination, .ui-pagination-pages { flex-wrap: wrap; max-width: 100%; min-width: 0; }
+
+/* ---------- Page headings ----------
+ * The title and its description keep a readable width. When the buttons do not fit beside them, the
+ * buttons move to their own line underneath. */
+.ui-pageheader { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.ui-pageheader > .ui-pageheader-left { flex: 1 1 340px; min-width: min(100%, 340px); }
+.ui-pageheader > .ui-pageheader-action { flex: 0 1 auto; flex-wrap: wrap; gap: 10px; max-width: 100%; min-width: 0; }
+.ui-pageheader-action > * { max-width: 100%; }
+.ui-pageheader-action > div { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+@media (max-width: 640px) {
+  .ui-pageheader > .ui-pageheader-left, .ui-pageheader > .ui-pageheader-action { flex: 1 1 100%; }
+  .ui-pageheader-title { font-size: clamp(1.35rem, 6.4vw, 1.75rem); }
+}
+:is(.dash-panel-header, .dash-greeting, .summary-heading) { flex-wrap: wrap; gap: 10px; }
+:is(.dash-panel-header, .dash-greeting) > :first-child { flex: 1 1 220px; min-width: min(100%, 220px); }
+/* Donor pictures fill their frame exactly, however tall or wide the original is. */
+.donor > span { position: relative; }
+.donor > span > img { position: absolute; inset: 0; width: 100% !important; height: 100% !important; border-radius: inherit; }
