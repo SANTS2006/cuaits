@@ -59,7 +59,7 @@ export default function publishingRoutes() {
   router.get('/blogs', handle(async (req, res) => {
     const admin = await peekAdmin(req);
     const data = (await store.all('blogs')).filter((a) => admin || published(a)).sort(newest).map(summary);
-    if (!admin) return res.json({ data });
+    // Totals only: who liked and shared is never part of this list.
     const totals = await engagementCounts();
     return res.json({ data: data.map((a) => ({ ...a, engagement: totals[a._id] || { likes: 0, comments: 0, shares: 0 } })) });
   }));

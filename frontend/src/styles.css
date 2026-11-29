@@ -823,6 +823,8 @@ input::-webkit-calendar-picker-indicator { width: 20px; height: 20px; opacity: 1
 .article-card h3 { margin: 0; font-size: 1.15rem; font-weight: 800; }
 .article-card p { margin: 0; color: var(--text-secondary); }
 .article-card :is(small, span) { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 0.82rem; }
+.article-card-totals { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 4px 0 0; padding: 12px 0 0; list-style: none; border-top: 1px solid var(--border); color: var(--text-secondary); font-weight: 600; font-size: 0.82rem; }
+.article-card-totals li { display: inline-flex; align-items: center; gap: 5px; }
 .article-page { padding: calc(var(--header-h) + 24px) 0 48px; }
 .article-body { max-width: none; margin: 0 auto; }
 .article-body > h1 { font-weight: 800; overflow-wrap: anywhere; }

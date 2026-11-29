@@ -1,7 +1,7 @@
 /** The public blog: article list, article page and the home page preview. */
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, CalendarDays, Newspaper, Search, UserRound } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarDays, Heart, MessageCircle, Newspaper, Search, Share2, UserRound } from "lucide-react";
 import { api, mediaUrl } from "../lib/api";
 import { useSeo } from "../lib/seo";
 import { Animated, BlockList } from "../components/Blocks";
@@ -9,6 +9,19 @@ import { ArticleEngagement } from "../components/ArticleEngagement";
 import { LoadingState, PageHero } from "./Public";
 
 const when = (value) => new Date(value).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+
+const TOTALS = [["likes", "like", Heart], ["comments", "comment", MessageCircle], ["shares", "share", Share2]];
+
+function CardTotals({ totals }) {
+  return (
+    <ul className="article-card-totals">
+      {TOTALS.map(([key, word, Icon]) => {
+        const count = totals?.[key] || 0;
+        return <li key={key}><Icon size={15} aria-hidden="true" /> {count} {count === 1 ? word : `${word}s`}</li>;
+      })}
+    </ul>
+  );
+}
 
 function ArticleCard({ article }) {
   return (
@@ -20,6 +33,7 @@ function ArticleCard({ article }) {
           <h3>{article.title}</h3>
           {article.excerpt && <p>{article.excerpt}</p>}
           <span>Read more <ArrowRight size={15} /></span>
+          <CardTotals totals={article.engagement} />
         </div>
       </Link>
     </div>
