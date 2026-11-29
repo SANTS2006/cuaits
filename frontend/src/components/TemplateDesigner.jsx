@@ -7,7 +7,7 @@ import { SAMPLE_STUDENT, hasTemplate, placeableFields, sheetValues } from "../li
 import { PlacementContent, TemplateSheet, boxStyle } from "./TemplateSheet";
 import { MemberIdCard } from "./MemberIdCard";
 import { CuaitsPaperForm, formFromStudent } from "../routes/Membership";
-import { Button, Card, CardHeader, Modal, useToast } from "./UI";
+import { Button, Card, CardHeader, Modal, useToast, Select } from "./UI";
 
 const EMPTY = { pages: [], placements: [] };
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
@@ -172,11 +172,10 @@ export default function TemplateDesigner({ formKey, definition, onSaved }) {
             </div>
           </div>
           <aside className="designer-panel">
-            <label className="ui-field-label" htmlFor="designer-field">Detail to place</label>
-            <select id="designer-field" className="ui-select" value={fieldId} onChange={(e) => setFieldId(e.target.value)}>
+            <Select id="designer-field" label="Detail to place" value={fieldId} onChange={(e) => setFieldId(e.target.value)}>
               <option value="">Choose a detail</option>
-              {fields.map((f) => <option key={f.id} value={f.id}>{f.label}{template.placements.some((p) => p.field === f.id) ? " ✓" : ""}</option>)}
-            </select>
+              {fields.map((f) => <option key={f.id} value={f.id}>{`${f.label}${template.placements.some((p) => p.field === f.id) ? " (placed)" : ""}`}</option>)}
+            </Select>
             <Button size="sm" icon={<FaPlus />} onClick={add}>Add to page {page + 1}</Button>
             {active && (
               <div className="designer-props">
@@ -186,20 +185,16 @@ export default function TemplateDesigner({ formKey, definition, onSaved }) {
                     <label>Text size
                       <input type="range" min="0.8" max="12" step="0.1" value={active.size} onChange={(e) => patch(active.id, { size: Number(e.target.value) })} />
                     </label>
-                    <label>Alignment
-                      <select className="ui-select" value={active.align} onChange={(e) => patch(active.id, { align: e.target.value })}>
-                        <option value="left">Left</option><option value="center">Centre</option><option value="right">Right</option>
-                      </select>
-                    </label>
+                    <Select label="Alignment" value={active.align} onChange={(e) => patch(active.id, { align: e.target.value })}>
+                      <option value="left">Left</option><option value="center">Centre</option><option value="right">Right</option>
+                    </Select>
                     <label>Text colour<input type="color" value={active.color} onChange={(e) => patch(active.id, { color: e.target.value })} /></label>
                     <label className="designer-check"><input type="checkbox" checked={active.bold} onChange={(e) => patch(active.id, { bold: e.target.checked })} /> Bold</label>
                     {activeField?.options?.length > 0 && (
-                      <label>For tick boxes: print ✓ only when the answer is
-                        <select className="ui-select" value={active.match} onChange={(e) => patch(active.id, { match: e.target.value })}>
-                          <option value="">(print the answer as text)</option>
-                          {activeField.options.map((o) => <option key={o} value={o}>{o}</option>)}
-                        </select>
-                      </label>
+                      <Select label="For tick boxes: print a tick only when the answer is" value={active.match} onChange={(e) => patch(active.id, { match: e.target.value })}>
+                        <option value="">(print the answer as text)</option>
+                        {activeField.options.map((o) => <option key={o} value={o}>{o}</option>)}
+                      </Select>
                     )}
                   </>
                 )}

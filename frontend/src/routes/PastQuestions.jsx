@@ -128,12 +128,10 @@ function PaperBrowser() {
     <>
       <div className="table-filters mb-3">
         {keys.map(([key, label]) => (
-          <label key={key} className="table-filter"><span>{label}</span>
-            <select value={filters[key]} onChange={(e) => setFilters((f) => ({ ...f, [key]: e.target.value }))}>
-              <option value="">All</option>
-              {options([...new Set([...papers.filter((p) => matches(p, key)).map((p) => p[key]), ...(filters[key] ? [filters[key]] : [])])].sort())}
-            </select>
-          </label>
+          <Select key={key} label={label} containerClass="table-filter" value={filters[key]} onChange={(e) => setFilters((f) => ({ ...f, [key]: e.target.value }))}>
+            <option value="">All</option>
+            {options([...new Set([...papers.filter((p) => matches(p, key)).map((p) => p[key]), ...(filters[key] ? [filters[key]] : [])])].sort())}
+          </Select>
         ))}
         <button type="button" className="table-clear" onClick={() => setFilters({ program: "", level: "", semester: "", examType: "", course: "" })}>Clear filters</button>
       </div>

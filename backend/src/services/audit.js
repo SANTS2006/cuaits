@@ -13,6 +13,8 @@ const SECRET = /password|token|credential|secret|accesskey|^key$|^code$/i;
 /** A copy of submitted data that is safe to keep: secrets are hidden and long values shortened. */
 export function sanitize(value, depth = 0) {
   if (value === null || value === undefined) return value;
+  // Drawn signatures are never copied into the activity log.
+  if (typeof value === 'string' && value.startsWith('data:image/')) return '[signature]';
   if (typeof value === 'string') return value.length > 500 ? `${value.slice(0, 500)}… (${value.length} characters)` : value;
   if (typeof value !== 'object') return value;
   if (Buffer.isBuffer(value) || depth > 3) return '[not recorded]';

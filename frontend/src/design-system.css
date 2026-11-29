@@ -1,0 +1,252 @@
+/*
+ * CUAITS design system. Loaded after every other stylesheet, so each control looks the same on the
+ * website, the student area and the executive console. Change a token here to change it everywhere.
+ * Printed forms (.paper-form, .cuaits-paper, .sheet) keep their paper look and are left out.
+ */
+:root {
+  /* Shape */
+  --ds-radius-sm: 8px;
+  --ds-radius: 10px;
+  --ds-radius-lg: 14px;
+  --ds-radius-xl: 18px;
+  /* Sizes */
+  --ds-control-height: 44px;
+  --ds-button-sm: 36px;
+  --ds-button-md: 42px;
+  --ds-button-lg: 50px;
+  --ds-icon-sm: 15px;
+  --ds-icon: 17px;
+  --ds-control-pad: 0.85rem;
+  --ds-gap: 0.5rem;
+  /* Type */
+  --ds-font-control: 0.94rem;
+  --ds-font-label: 0.855rem;
+  --ds-font-help: 0.8rem;
+  /* Colour */
+  --ds-field-bg: var(--surface);
+  --ds-field-border: #cfd0da;
+  --ds-field-border-hover: #a9aabb;
+  --ds-accent: #5236c0;
+  --ds-ring: 0 0 0 3px rgba(82, 54, 192, 0.22);
+  --ds-danger: #b42318;
+  --ds-danger-ring: 0 0 0 3px rgba(180, 35, 24, 0.18);
+  --ds-success: #067647;
+  --ds-placeholder: #6b6b7b;
+  /* Depth and motion */
+  --ds-shadow-field: 0 1px 2px rgba(18, 18, 40, 0.05);
+  --ds-shadow-pop: 0 14px 34px -12px rgba(18, 12, 50, 0.3), 0 2px 8px rgba(18, 12, 50, 0.08);
+  --ds-speed: 150ms;
+}
+[data-theme="dark"] {
+  --ds-field-border: #45465c;
+  --ds-field-border-hover: #66678a;
+  --ds-accent: #9d8bf0;
+  --ds-ring: 0 0 0 3px rgba(157, 139, 240, 0.32);
+  --ds-danger: #ff9d94;
+  --ds-danger-ring: 0 0 0 3px rgba(255, 157, 148, 0.24);
+  --ds-success: #7be0ae;
+  --ds-placeholder: #a9a9bd;
+}
+
+/* ───────── Text fields, text areas and dropdown buttons ───────── */
+:is(.ui-input, .ui-select, .ui-textarea, .form-control, .form-select, .select-menu-trigger, .field-row .ui-input, .table-filter input):not(.paper-form *, .cuaits-paper *) {
+  width: 100%;
+  min-height: var(--ds-control-height);
+  padding: 0.55rem var(--ds-control-pad);
+  border: 1px solid var(--ds-field-border);
+  border-radius: var(--ds-radius);
+  background-color: var(--ds-field-bg);
+  box-shadow: var(--ds-shadow-field);
+  color: var(--text-primary);
+  font-size: var(--ds-font-control);
+  line-height: 1.4;
+  transition: border-color var(--ds-speed) ease, box-shadow var(--ds-speed) ease, background-color var(--ds-speed) ease;
+}
+:is(.ui-textarea, textarea.form-control):not(.paper-form *, .cuaits-paper *) { min-height: 104px; resize: vertical; }
+:is(.ui-input, .ui-select, .ui-textarea, .form-control, .form-select, .select-menu-trigger, .table-filter input):not(.paper-form *, .cuaits-paper *):hover:not(:disabled, [readonly]) {
+  border-color: var(--ds-field-border-hover);
+}
+:is(.ui-input, .ui-select, .ui-textarea, .form-control, .form-select, .select-menu-trigger, .table-filter input):not(.paper-form *, .cuaits-paper *):is(:focus, :focus-visible, .is-open) {
+  outline: 2px solid transparent; /* stays visible in forced-colour mode */
+  border-color: var(--ds-accent);
+  box-shadow: var(--ds-ring);
+}
+:is(.ui-input, .ui-textarea, .ui-select, .form-control, .form-select, .select-menu-trigger):disabled {
+  background-color: var(--surface-muted);
+  border-style: dashed;
+  box-shadow: none;
+  cursor: not-allowed;
+  opacity: 0.75;
+}
+:is(.ui-input, .ui-textarea, .form-control)[readonly] { background-color: var(--surface-muted); box-shadow: none; }
+::placeholder { color: var(--ds-placeholder); opacity: 1; }
+
+/* Invalid and valid states. The rules themselves are unchanged; only their look. */
+:is(.ui-input, .ui-textarea, .ui-select, .select-menu-trigger, .form-control).ui-input-error,
+:is(input, textarea, select)[aria-invalid="true"]:not(.paper-form *, .cuaits-paper *) { border-color: var(--ds-danger) !important; }
+:is(input, textarea, select)[aria-invalid="true"]:focus:not(.paper-form *, .cuaits-paper *) { box-shadow: var(--ds-danger-ring) !important; }
+.select-menu:has(.select-menu-native[aria-invalid="true"]) .select-menu-trigger { border-color: var(--ds-danger); }
+:is(.ui-input, .ui-textarea):required:user-valid:not([aria-invalid="true"], .paper-form *, .cuaits-paper *) { border-color: color-mix(in srgb, var(--ds-success) 60%, var(--ds-field-border)); }
+
+/* ───────── Labels, hints and messages ───────── */
+:is(.ui-field-label, .form-label):not(.paper-form *, .cuaits-paper *) { display: block; margin-bottom: 0.35rem; font-size: var(--ds-font-label); font-weight: 600; letter-spacing: 0; color: var(--text-primary); }
+/* Required fields carry a mark beside their label. The empty text after "/" keeps it silent for screen readers. */
+.ui-field:has(> * > :is(input, textarea):required, > :is(input, textarea):required, > select:required, .select-menu-native:required, > .select-menu .select-menu-native:required) > .ui-field-label::after,
+.select-menu:has(> .select-menu-native:required) > .ui-field-label::after { content: " *" / ""; color: var(--ds-danger); }
+.ui-field-hint { margin: 0.3rem 0 0; font-size: var(--ds-font-help); line-height: 1.4; }
+:is(.ui-field-error, .field-error):not(.paper-form *, .cuaits-paper *) { display: flex; align-items: flex-start; gap: 0.35rem; margin: 0.3rem 0 0; font-size: var(--ds-font-help); font-weight: 600; line-height: 1.35; color: var(--ds-danger) !important; animation: ds-fade var(--ds-speed) ease; }
+.field-error:not(.paper-form *, .cuaits-paper *)::before { content: ""; flex: none; width: 14px; height: 14px; margin-top: 1px; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 8v4m0 4h.01'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 8v4m0 4h.01'/%3E%3C/svg%3E") center / contain no-repeat; }
+.ui-field-error::before { content: none !important; }
+
+/* ───────── Icons inside inputs ───────── */
+.ui-input-wrap.has-affix { display: block; position: relative; }
+.has-affix { position: relative; }
+.has-affix > .ui-input-icon { position: absolute; left: 0.85rem; top: 50%; translate: 0 -50%; z-index: 1; color: var(--ds-placeholder); pointer-events: none; transition: color var(--ds-speed) ease; }
+.has-affix > .ui-input:not(.paper-form *, .cuaits-paper *) { padding-left: 2.55rem; }
+.has-affix:focus-within > .ui-input-icon { color: var(--ds-accent); }
+.paper-form .ui-input-icon, .cuaits-paper .ui-input-icon { display: none; }
+
+/* Verification codes are easy to read and check. */
+input[autocomplete="one-time-code"] { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 1.15rem !important; font-weight: 700; letter-spacing: 0.35em; text-transform: uppercase; }
+input[autocomplete="one-time-code"]::placeholder { font-family: inherit; font-size: var(--ds-font-control); font-weight: 400; letter-spacing: normal; text-transform: none; }
+
+/* Dates, times, search, numbers and colour */
+input:is([type="date"], [type="time"], [type="datetime-local"], [type="month"]):not(.paper-form *, .cuaits-paper *) { min-height: var(--ds-control-height); font-variant-numeric: tabular-nums; }
+input::-webkit-calendar-picker-indicator { border-radius: 6px; opacity: 0.75; transition: opacity var(--ds-speed) ease; }
+input::-webkit-calendar-picker-indicator:hover { opacity: 1; }
+input[type="search"]::-webkit-search-cancel-button { cursor: pointer; }
+input[type="color"] { width: 100%; height: var(--ds-control-height); padding: 4px; border: 1px solid var(--ds-field-border); border-radius: var(--ds-radius); background: var(--ds-field-bg); cursor: pointer; }
+input[type="range"] { width: 100%; accent-color: var(--ds-accent); }
+
+/* Search boxes wrap their input; the wrapper takes the field look. */
+:is(.table-search, .ar-search-input-wrap, .admin-topbar-search) { border: 1px solid var(--ds-field-border); border-radius: var(--ds-radius); background-color: var(--ds-field-bg); box-shadow: var(--ds-shadow-field); transition: border-color var(--ds-speed) ease, box-shadow var(--ds-speed) ease; }
+:is(.table-search, .ar-search-input-wrap, .admin-topbar-search):hover { border-color: var(--ds-field-border-hover); }
+:is(.table-search, .ar-search-input-wrap, .admin-topbar-search):focus-within { border-color: var(--ds-accent); box-shadow: var(--ds-ring); }
+/* On the sign-in pages the input itself is the field; its wrapper only positions the icons. */
+.login-input input:not([type="checkbox"], [type="radio"]) { min-height: calc(var(--ds-control-height) + 4px); border: 1px solid var(--ds-field-border); border-radius: var(--ds-radius); box-shadow: var(--ds-shadow-field); transition: border-color var(--ds-speed) ease, box-shadow var(--ds-speed) ease; }
+.login-input input:not([type="checkbox"], [type="radio"]):hover:not(:disabled) { border-color: var(--ds-field-border-hover); }
+.login-input input:not([type="checkbox"], [type="radio"]):focus { outline: 2px solid transparent; border-color: var(--ds-accent); box-shadow: var(--ds-ring); }
+.login-input:focus-within > svg { color: var(--ds-accent); }
+
+/* ───────── Checkboxes, radio buttons and switches ───────── */
+input:is([type="checkbox"], [type="radio"]):not(.paper-form *, .cuaits-paper *) {
+  -webkit-appearance: none; appearance: none; flex: none; display: inline-grid; place-content: center;
+  width: 20px; height: 20px; min-height: 0; margin: 0; padding: 0; vertical-align: -4px;
+  border: 1.5px solid var(--ds-field-border-hover); background: var(--ds-field-bg); cursor: pointer;
+  transition: background-color var(--ds-speed) ease, border-color var(--ds-speed) ease, box-shadow var(--ds-speed) ease;
+}
+input[type="checkbox"]:not(.paper-form *, .cuaits-paper *) { border-radius: 6px; }
+input[type="radio"]:not(.paper-form *, .cuaits-paper *) { border-radius: 50%; }
+input:is([type="checkbox"], [type="radio"]):not(.paper-form *, .cuaits-paper *):hover:not(:disabled) { border-color: var(--ds-accent); }
+input:is([type="checkbox"], [type="radio"]):not(.paper-form *, .cuaits-paper *):focus-visible { outline: 2px solid transparent; box-shadow: var(--ds-ring); }
+input:is([type="checkbox"], [type="radio"]):not(.paper-form *, .cuaits-paper *):checked { border-color: #5236c0; background-color: #5236c0; }
+input[type="checkbox"]:not(.paper-form *, .cuaits-paper *):checked::after { content: ""; width: 5px; height: 10px; margin-top: -2px; border: solid #fff; border-width: 0 2.4px 2.4px 0; transform: rotate(45deg); }
+input[type="radio"]:not(.paper-form *, .cuaits-paper *):checked::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #fff; }
+input:is([type="checkbox"], [type="radio"]):not(.paper-form *, .cuaits-paper *):disabled { opacity: 0.5; cursor: not-allowed; }
+input[type="checkbox"][aria-invalid="true"] { border-color: var(--ds-danger) !important; }
+@media (forced-colors: active) { input:is([type="checkbox"], [type="radio"]) { -webkit-appearance: auto; appearance: auto; } }
+
+/* An on/off setting is shown as a switch. */
+.switch-row { display: flex; align-items: center; gap: 0.65rem; cursor: pointer; }
+.switch-row input[type="checkbox"]:not(.paper-form *, .cuaits-paper *) { width: 40px; height: 23px; border-radius: 99px; background: var(--surface-muted); position: relative; place-content: center start; }
+.switch-row input[type="checkbox"]:not(.paper-form *, .cuaits-paper *)::after { content: ""; width: 15px; height: 15px; margin: 0 0 0 3px; border: 0; border-radius: 50%; background: var(--ds-field-border-hover); transform: none; transition: translate var(--ds-speed) ease, background-color var(--ds-speed) ease; }
+.switch-row input[type="checkbox"]:not(.paper-form *, .cuaits-paper *):checked { background: #5236c0; }
+.switch-row input[type="checkbox"]:not(.paper-form *, .cuaits-paper *):checked::after { translate: 17px 0; background: #fff; height: 15px; width: 15px; }
+
+/* ───────── Dropdowns ───────── */
+.select-menu-trigger:not(.paper-form *) { text-align: left; cursor: pointer; font-weight: 500; }
+.select-menu-trigger > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.select-menu-trigger .is-placeholder { color: var(--ds-placeholder); font-weight: 400; }
+.select-menu-trigger svg { color: var(--ds-placeholder); }
+.select-menu-popup { padding: 6px; border: 1px solid var(--border); border-radius: var(--ds-radius-lg); background: var(--surface); box-shadow: var(--ds-shadow-pop); animation: ds-pop 130ms ease-out; }
+.select-menu-popup li { min-height: 40px; padding: 8px 11px; border-radius: var(--ds-radius-sm); font-size: var(--ds-font-control); overflow-wrap: anywhere; }
+.select-menu-popup li svg { flex: none; color: var(--ds-accent); }
+.select-menu-popup li[aria-selected="true"] { background: color-mix(in srgb, var(--ds-accent) 15%, transparent); }
+.select-menu-popup li.is-active { outline: 1px solid color-mix(in srgb, var(--ds-accent) 45%, transparent); outline-offset: -1px; }
+.select-menu-popup li[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
+.select-menu-popup li.is-empty { justify-content: center; text-align: center; min-height: 70px; }
+.select-menu-search { border-color: var(--ds-field-border); border-radius: var(--ds-radius-sm); }
+.select-menu-search:focus-within { border-color: var(--ds-accent); box-shadow: var(--ds-ring); }
+.select-menu-popup ul { overscroll-behavior: contain; }
+.field-add .field-add-type { min-width: 170px; margin: 0; }
+.designer-panel .ui-field { margin: 0; }
+
+/* ───────── File uploads ───────── */
+input[type="file"]:not(.file-drop input, .quiz-drop input) { max-width: 100%; font-size: var(--ds-font-help); }
+input[type="file"]::file-selector-button { min-height: var(--ds-button-sm); padding: 0 14px; border: 1px solid var(--ds-field-border); border-radius: var(--ds-radius-sm); background: var(--surface); font-weight: 600; transition: border-color var(--ds-speed) ease, background-color var(--ds-speed) ease; }
+input[type="file"]:hover::file-selector-button { border-color: var(--ds-accent); }
+:is(.file-drop-zone, .quiz-drop):not(.paper-form *, .cuaits-paper *) { border: 1.5px dashed var(--ds-field-border-hover); border-radius: var(--ds-radius-lg); transition: border-color var(--ds-speed) ease, background-color var(--ds-speed) ease, box-shadow var(--ds-speed) ease; }
+:is(.file-drop-zone, .quiz-drop):not(.paper-form *, .cuaits-paper *):hover { border-color: var(--ds-accent); background-color: color-mix(in srgb, var(--ds-accent) 5%, transparent); }
+:is(.file-drop-zone, .quiz-drop):not(.paper-form *, .cuaits-paper *):focus-within { box-shadow: var(--ds-ring); border-color: var(--ds-accent); }
+
+/* ───────── Signature pad ───────── */
+.signature-box:not(.paper-form *, .cuaits-paper *) { border-radius: var(--ds-radius-lg); }
+.signature-clear { display: inline-flex; align-items: center; gap: 6px; min-height: var(--ds-button-sm); padding: 0 12px; border: 1px solid var(--ds-field-border); border-radius: var(--ds-radius-sm); background: var(--surface); font-weight: 600; font-size: var(--ds-font-help); cursor: pointer; }
+.signature-clear:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* ───────── Buttons ───────── */
+:is(.ui-btn, .btn):not(.paper-form .paper-tick) {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--ds-gap);
+  min-height: var(--ds-button-md); border-radius: var(--ds-radius); font-weight: 600; line-height: 1.25; letter-spacing: 0; text-align: center;
+  transition: background-color var(--ds-speed) ease, border-color var(--ds-speed) ease, color var(--ds-speed) ease, box-shadow var(--ds-speed) ease, transform var(--ds-speed) ease, filter var(--ds-speed) ease;
+}
+:is(.ui-btn-sm, .btn-sm) { min-height: var(--ds-button-sm); font-size: 0.83rem; border-radius: var(--ds-radius-sm); }
+:is(.ui-btn-lg, .btn-lg) { min-height: var(--ds-button-lg); font-size: 1rem; border-radius: 12px; }
+.ui-btn svg { flex: none; }
+.ui-btn-primary { box-shadow: 0 1px 2px rgba(30, 18, 80, 0.24); }
+.ui-btn-primary:hover:not(:disabled) { filter: brightness(1.12); box-shadow: 0 6px 16px -8px rgba(30, 18, 80, 0.55); }
+:is(.ui-btn-outline, .ui-btn-secondary):not(.paper-form *):hover:not(:disabled) { border-color: var(--ds-accent); background-color: color-mix(in srgb, var(--ds-accent) 7%, var(--surface)); }
+.ui-btn-ghost:hover:not(:disabled) { background-color: var(--surface-muted); }
+.ui-btn-danger:hover:not(:disabled) { filter: brightness(1.08); }
+:is(.ui-btn, .btn, .icon-btn, .chip, .row-inline-btn):active:not(:disabled) { transform: translateY(1px); }
+:is(.ui-btn, .btn, .icon-btn, .chip, .row-inline-btn, .rowmenu-item, .ui-rowmenu-trigger, .signature-clear, .table-clear, .ui-modal-close, .ui-password-toggle, .inbox-filter-btn):focus-visible { outline: 2px solid transparent; box-shadow: var(--ds-ring) !important; }
+:is(.ui-btn, .btn):disabled, .ui-btn[aria-busy="true"] { opacity: 0.55; cursor: not-allowed; box-shadow: none; transform: none; }
+
+.icon-btn:not(.site-header *, .site-drawer *) { border-radius: var(--ds-radius); transition: background-color var(--ds-speed) ease, transform var(--ds-speed) ease; }
+.ui-password-toggle { width: 36px; height: 36px; border-radius: var(--ds-radius-sm); cursor: pointer; }
+.ui-password-toggle:hover { background: var(--surface-muted); }
+:is(.chip, .inbox-filter-btn) { min-height: var(--ds-button-sm); border-radius: 99px; font-weight: 600; transition: background-color var(--ds-speed) ease, border-color var(--ds-speed) ease; }
+.chip:hover:not(.is-active) { border-color: var(--ds-accent); }
+.row-inline-btn { border-radius: var(--ds-radius); }
+.table-clear { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--ds-button-sm); border-radius: var(--ds-radius-sm); cursor: pointer; }
+
+/* ───────── Menus, dialogs, tables and empty states ───────── */
+.rowmenu-menu { padding: 6px; border-radius: var(--ds-radius-lg); box-shadow: var(--ds-shadow-pop); animation: ds-pop 130ms ease-out; }
+.rowmenu-item { min-height: 40px; border-radius: var(--ds-radius-sm); }
+.ui-modal { border-radius: var(--ds-radius-xl); box-shadow: var(--ds-shadow-pop); }
+.ui-modal-close { display: inline-grid; place-items: center; width: 38px; height: 38px; border: 0; border-radius: var(--ds-radius-sm); background: transparent; cursor: pointer; transition: background-color var(--ds-speed) ease; }
+.ui-modal-close:hover { background: var(--surface-muted); }
+.confirm-box { border-radius: var(--ds-radius-xl); }
+.table-filters { border-radius: var(--ds-radius-lg); }
+.table-filter > span, .table-filter .ui-field-label { font-size: 0.7rem; }
+.table-filter .select-menu, .table-filter .ui-field { margin: 0; }
+.table-filter .select-menu-trigger, .table-filter input { min-height: 42px; height: 42px; }
+.ui-empty > svg, .ui-empty-icon svg { stroke-width: 1.6; }
+svg.lucide { stroke-width: 1.9; }
+
+/* ───────── Touch screens: comfortable targets, and no zoom-on-focus on iPhones ───────── */
+@media (hover: none) and (pointer: coarse) {
+  :is(.ui-btn-sm, .btn-sm, .chip, .inbox-filter-btn, .signature-clear, .table-clear) { min-height: 40px; }
+  .select-menu-popup li, .rowmenu-item { min-height: 46px; }
+  .ui-modal-close, .ui-password-toggle { width: 42px; height: 42px; }
+  label:has(> input:is([type="checkbox"], [type="radio"])) { min-height: 32px; }
+}
+@media (max-width: 640px) {
+  .table-filter .select-menu-trigger, .table-filter input { min-height: 40px; height: 40px; }
+}
+
+@keyframes ds-pop { from { opacity: 0; transform: translateY(-4px) scale(0.985); } to { opacity: 1; transform: none; } }
+@keyframes ds-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  .logo-spinner-ring, .page-loader-bar::after, .ui-btn svg.spin { animation-duration: 1.2s !important; animation-iteration-count: infinite !important; }
+}
+@media print { .ui-input-icon { display: none !important; } }
+
+/* A dropdown never forces its row wider than the screen; a long choice is shortened with "…". */
+:is(.ui-field, .select-menu, .select-menu-anchor, .select-menu-trigger, .table-filter) { min-width: 0; max-width: 100%; }
+.table-filters > .table-filter { min-width: min(130px, 100%); }
+@media (max-width: 640px) {
+  .table-filters > .table-filter { min-width: 0; width: 100%; }
+  .table-filters:has(> .table-filter .select-menu) { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr)); }
+}

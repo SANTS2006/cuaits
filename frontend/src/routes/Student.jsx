@@ -1,3 +1,5 @@
+import { AnswerSummary } from "../components/EventAnswers";
+import { answerText } from "../lib/answers";
 import { StudentSummary } from "../components/DashboardSummary";
 import { LevelField, levelName } from "../components/StudyFields";
 import { useLiveRefresh } from "../lib/live";
@@ -514,14 +516,14 @@ export function StudentEvents() {
             columns={[
               { header: "Event", accessor: "eventTitle", width: "40%", cell: (r) => <Link to={`/events/${r.eventId}`}>{r.eventTitle || "Event"}</Link> },
               { header: "Registered", accessor: "rsvpedAt", width: "30%", cell: (r) => new Date(r.rsvpedAt).toLocaleString() },
-              { header: "Details given", cell: (r) => Object.values(r.answers || {}).map((a) => `${a.label}: ${a.value}`).join(", ") || "—" },
+              { header: "Details given", cell: (r) => <AnswerSummary answers={r.answers} /> },
             ]}
             rows={state.registrations}
             name="my-event-registrations"
             fields={[
               { label: "Event", filter: true, get: (r) => r.eventTitle },
               { label: "Registered", filter: "date", raw: (r) => r.rsvpedAt, get: (r) => new Date(r.rsvpedAt).toLocaleString() },
-              { label: "Details given", get: (r) => Object.values(r.answers || {}).map((a) => `${a.label}: ${a.value}`).join(", ") },
+              { label: "Details given", get: (r) => answerText(r.answers) },
             ]}
             empty={<EmptyState icon={<FaInbox />} title="No registrations yet" description="Events you register for appear here." />}
           />

@@ -1,3 +1,4 @@
+import { SelectMenu } from "./SelectMenu";
 /**
  * Search, filters and exports shared by every table and list.
  * A field is { label, get(row), filter?: true | "date", hidden?: boolean (filter only) , exportOnly?: boolean }.
@@ -53,13 +54,10 @@ export function FilterBar({ tools, placeholder = "Search…" }) {
         <input type="search" value={tools.query} onChange={(e) => tools.setQuery(e.target.value)} placeholder={placeholder} aria-label="Search this list" />
       </label>
       {tools.fields.filter((f) => f.filter === true).map((f) => (
-        <label key={f.label} className="table-filter">
-          <span>{f.label}</span>
-          <select value={tools.picked[f.label] || ""} onChange={(e) => tools.pick(f.label, e.target.value)}>
-            <option value="">All</option>
-            {options[f.label].map((o) => <option key={o} value={o}>{o}</option>)}
-          </select>
-        </label>
+        <div key={f.label} className="table-filter">
+          <span aria-hidden="true">{f.label}</span>
+          <SelectMenu ariaLabel={f.label} placeholder="All" value={tools.picked[f.label] || ""} options={[{ value: "", label: "All" }, ...options[f.label]]} onChange={(next) => tools.pick(f.label, next)} />
+        </div>
       ))}
       {tools.fields.filter((f) => f.filter === "date").map((f) => ["from", "to"].map((end) => (
         <label key={`${f.label}:${end}`} className="table-filter" htmlFor={`${id}-${f.label}-${end}`}>

@@ -7,7 +7,9 @@ import { getUser } from "../lib/session";
 import { markSeen } from "../lib/site";
 import { useSeo } from "../lib/seo";
 import { EMAIL_NOTE, isUniversityEmail } from "../lib/validate";
-import { Button, EmptyState, Input, Select, SkeletonCard, Textarea } from "../components/UI";
+import { Button, EmptyState, Input, Modal, Select, SkeletonCard, Textarea } from "../components/UI";
+import { SignaturePad } from "../components/SignaturePad";
+import { RegistrationRecord } from "../components/EventAnswers";
 import { PageLoader } from "../components/Loaders";
 import { PageHero } from "./Public";
 
@@ -124,17 +126,28 @@ function RegistrationForm({ event }) {
   const [form, setForm] = useState({ fullName: user?.fullName || "", email: user?.email || "", studentId: user?.studentId || "", phone: user?.phone || "", website: "" });
   const [answers, setAnswers] = useState({});
   const [state, setState] = useState({ busy: false, error: "", done: false });
+  const [reviewing, setReviewing] = useState(false);
+  const fields = event.registrationFields || [];
+  const signature = fields.find((f) => f.type === "signature");
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
   const answer = (key) => (e) => setAnswers((a) => ({ ...a, [key]: e.target.value }));
 
   const submit = async (e) => {
     e.preventDefault();
     if (!isUniversityEmail(form.email)) return setState({ busy: false, done: false, error: EMAIL_NOTE });
+    if (signature?.required && !answers[signature.id]) return setState({ busy: false, done: false, error: "Sign in the signature box." });
+    // A signed form is checked once more before it is sent, like the membership form.
+    if (signature && !reviewing) { setState({ busy: false, done: false, error: "" }); setReviewing(true); return undefined; }
+    return send();
+  };
+  const send = async () => {
     setState({ busy: true, error: "", done: false });
     try {
       await post(`/events/${event._id}/register`, { ...form, answers });
+      setReviewing(false);
       setState({ busy: false, error: "", done: true });
     } catch (err) {
+      setReviewing(false);
       setState({ busy: false, error: err.message, done: false });
     }
     return undefined;
@@ -152,6 +165,9 @@ function RegistrationForm({ event }) {
       <Input id="r-phone" label="Phone number (optional)" type="tel" value={form.phone} onChange={set("phone")} />
       {(event.registrationFields || []).map((field) => {
         const common = { key: field.id, id: `r-${field.id}`, label: field.label, required: field.required, value: answers[field.id] || "", onChange: answer(field.id) };
+        if (field.type === "signature") {
+          return <SignaturePad key={field.id} label={field.label} required={field.required} value={answers[field.id] || ""} onChange={(value) => setAnswers((a) => ({ ...a, [field.id]: value }))} />;
+        }
         if (field.type === "textarea") return <Textarea {...common} />;
         if (field.type === "select") {
           return (
@@ -163,7 +179,16 @@ function RegistrationForm({ event }) {
         }
         return <Input {...common} type={field.type === "phone" ? "tel" : field.type} />;
       })}
-      <Button type="submit" block loading={state.busy}>Register</Button>
+      <Button type="submit" block loading={state.busy}>{signature ? "Preview and register" : "Register"}</Button>
+      <Modal open={reviewing} onClose={() => !state.busy && setReviewing(false)} title="Check your registration" size="lg">
+        <RegistrationRecord title={event.title}
+          rows={[["Full name", form.fullName], ["University email", form.email], ["Student ID", form.studentId], ["Phone", form.phone]]}
+          answers={Object.fromEntries(fields.filter((f) => answers[f.id]).map((f) => [f.id, { label: f.label, value: answers[f.id] }]))} />
+        <div className="quiz-actions">
+          <Button variant="outline" onClick={() => setReviewing(false)} disabled={state.busy}>Edit</Button>
+          <Button onClick={send} loading={state.busy}>Submit registration</Button>
+        </div>
+      </Modal>
     </form>
   );
 }

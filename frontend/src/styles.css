@@ -370,7 +370,7 @@ a, a:hover, a:focus, a:active, .btn-link:hover, .dash-view-all:hover, .login-for
 [data-theme="dark"] .field-error { color: #ff9b94; }
 [data-theme="dark"] .paper-form .field-error { color: #c0271e !important; }
 form [aria-invalid="true"] { border-color: #d92d20 !important; outline-color: #d92d20; }
-.login-input:has([aria-invalid="true"]), .paper-line:has([aria-invalid="true"]) { border-color: #d92d20 !important; }
+.paper-line:has([aria-invalid="true"]) { border-color: #d92d20 !important; }
 .cuaits-paper-photo + .field-error { text-align: right; }
 
 /* Elections and voting */
@@ -1180,3 +1180,17 @@ body { overflow-wrap: break-word; }
 /* Date boxes stay inside their own column. */
 .table-filter :is(input, select) { min-width: 0; max-width: 100%; box-sizing: border-box; }
 @media (max-width: 640px) { .table-filter input[type="date"] { display: block; width: 100% !important; padding-left: 8px; padding-right: 4px; -webkit-appearance: none; appearance: none; } }
+
+/* ---------- Event registration answers and signatures ---------- */
+.answer-summary { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.answer-signature { width: auto; height: auto; max-width: min(260px, 100%); max-height: 90px; object-fit: contain; padding: 4px; border-radius: 6px; background: #fff; border: 1px solid var(--border); }
+.answer-signature.is-small { max-width: 110px; max-height: 34px; }
+.registration-record { display: grid; gap: 10px; justify-items: start; margin-bottom: 12px; }
+.registration-record-sheet { width: 100%; }
+.registration-record-sheet h3 { font-size: 1.05rem; }
+.registration-record dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 8px; margin: 0; }
+.registration-record dl > div { min-width: 0; padding: 9px 12px; border: 1px solid var(--border); border-radius: 10px; }
+.registration-record dl > .is-signature { grid-column: 1 / -1; }
+.registration-record dt { font-size: 0.74rem; font-weight: 700; color: var(--text-secondary); }
+.registration-record dd { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media print { #print-root .registration-record-sheet, #print-root .registration-record-sheet * { color: #111 !important; } }

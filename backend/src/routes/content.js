@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { store } from '../store.js';
 import { auth, memberAuth, peekAdmin, readSession } from '../lib/session.js';
 import { memberRecordFor } from '../lib/memberRecord.js';
+import { SIGNATURE } from './membership.js';
 import { handle, optionalPhone, phoneNumber, text, universityEmail, validate } from '../lib/validation.js';
 import { acceptUpload, commitUpload } from '../services/storage.js';
 import { notify } from '../services/notifications.js';
@@ -28,7 +29,7 @@ const audienceShape = {
 const registrationField = z.object({
   id: z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,39}$/),
   label: text(120),
-  type: z.enum(['text', 'textarea', 'email', 'phone', 'date', 'number', 'select']),
+  type: z.enum(['text', 'textarea', 'email', 'phone', 'date', 'number', 'select', 'signature']),
   required: z.boolean(),
   options: z.array(z.string().trim().min(1).max(80)).max(30).optional(),
 });
@@ -100,7 +101,8 @@ export default function contentRoutes() {
       startDate: z.coerce.date(), endDate: z.coerce.date().optional(), bannerImage: mediaPath,
       capacity: z.coerce.number().int().min(0).max(100000).optional(),
       registrationEnabled: flag.optional(),
-      registrationFields: jsonList(registrationField, 20).optional(),
+      registrationFields: jsonList(registrationField, 20)
+        .refine((fields) => fields.filter((f) => f.type === 'signature').length <= 1, 'A form can have one signature field.').optional(),
       ...audienceShape,
     }),
     sort: (a, b) => new Date(a.startDate) - new Date(b.startDate),
@@ -116,7 +118,7 @@ export default function contentRoutes() {
   /* ---------- Event registration ---------- */
   const registrationShape = z.object({
     fullName: text(100), email: universityEmail, studentId: text(100), phone: optionalPhone,
-    answers: z.record(z.string(), z.string().max(2000)).optional(), website: z.string().optional(),
+    answers: z.record(z.string(), z.string().max(150100)).optional(), website: z.string().optional(),
   });
   let queue = Promise.resolve(); // One registration at a time, so capacity cannot be exceeded.
   const register = handle(async (req, res) => {
@@ -129,7 +131,11 @@ export default function contentRoutes() {
       const answers = {};
       for (const field of event.registrationFields || []) {
         const value = String(req.body.answers?.[field.id] || '').trim();
-        if (field.required && !value) return res.status(400).json({ message: `${field.label} is required.` });
+        const signed = field.type === 'signature';
+        if (field.required && !value) return res.status(400).json({ message: signed ? 'Sign in the signature box.' : `${field.label} is required.` });
+        // A signature is accepted only as a small drawn picture, exactly as on the membership form.
+        if (value && signed && !SIGNATURE.test(value)) return res.status(400).json({ message: 'Sign in the signature box.' });
+        if (!signed && value.length > 2000) return res.status(400).json({ message: `${field.label} is too long.` });
         if (value && field.type === 'select' && !field.options?.includes(value)) return res.status(400).json({ message: `Choose a valid ${field.label}.` });
         if (value && field.type === 'email' && !universityEmail.safeParse(value).success) return res.status(400).json({ message: `${field.label} must end in central.edu.sl.` });
         if (value && field.type === 'phone' && !phoneNumber.safeParse(value).success) return res.status(400).json({ message: `Enter a valid ${field.label}.` });

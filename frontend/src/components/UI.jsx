@@ -1,5 +1,7 @@
+import { Link as LinkIcon, Lock, Mail, Phone, Search as SearchIcon } from "lucide-react";
+import { SelectMenu } from "./SelectMenu";
 import { EMAIL_NOTE, placeholderFor, rulesFor } from "../lib/validate";
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import React, { Children, createContext, isValidElement, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ExportBar, FilterBar, useTableTools } from "./TableTools";
 import { FaCheck, FaExclamationTriangle, FaTimes, FaInfoCircle, FaSpinner, FaChevronLeft, FaChevronRight, FaEye, FaEyeSlash } from "../lib/icons";
@@ -62,6 +64,7 @@ export function Badge({ children, variant = "default", size = "md", className = 
 /* ─────────────────────────────────────────────────────────────────────
  *  Form fields — Input / Select / Textarea
  * ───────────────────────────────────────────────────────────────────── */
+const INPUT_ICONS = { email: Mail, tel: Phone, search: SearchIcon, password: Lock, url: LinkIcon };
 const NO_PLACEHOLDER = ["file", "checkbox", "radio", "date", "datetime-local", "time", "month", "color", "range", "hidden"];
 
 export function Input({ label, id, hint, error, containerClass = "", className = "", labelClass = "", ...rest }) {
@@ -70,11 +73,13 @@ export function Input({ label, id, hint, error, containerClass = "", className =
   const [show, setShow] = useState(false);
   const placeholder = rest.placeholder || (NO_PLACEHOLDER.includes(type) ? undefined : placeholderFor(label));
   const note = hint || (type === "email" ? EMAIL_NOTE : "");
+  const Affix = INPUT_ICONS[type];
   return (
     <div className={`ui-field ${containerClass}`}>
       {label && <label htmlFor={id} className={`ui-field-label ${labelClass}`}>{label}</label>}
-      <span className={isPassword ? "ui-password" : "ui-input-wrap"}>
-        <input id={id} className={`ui-input ${error ? "ui-input-error" : ""} ${className}`} {...rulesFor(type)} {...rest} type={isPassword && show ? "text" : type} placeholder={placeholder} aria-label={label ? undefined : placeholder} />
+      <span className={`${isPassword ? "ui-password" : "ui-input-wrap"} ${Affix ? "has-affix" : ""}`}>
+        {Affix && <Affix className="ui-input-icon" size={17} aria-hidden="true" />}
+        <input id={id} className={`ui-input ${error ? "ui-input-error" : ""} ${className}`} {...rulesFor(type)} {...rest} type={isPassword && show ? "text" : type} placeholder={placeholder} aria-label={label ? undefined : placeholder} aria-invalid={error ? true : undefined} />
         {isPassword && (
           <button type="button" className="ui-password-toggle" onClick={() => setShow((v) => !v)} aria-label={show ? "Hide password" : "Show password"} aria-pressed={show}>
             {show ? <FaEyeSlash /> : <FaEye />}
@@ -87,13 +92,21 @@ export function Input({ label, id, hint, error, containerClass = "", className =
   );
 }
 
-export function Select({ label, id, error, children, containerClass = "", className = "", ...rest }) {
+/** Reads <option> children, so pages describe choices exactly as they would for a plain select. */
+const readOptions = (children) => Children.toArray(children).flatMap((child) => {
+  if (!isValidElement(child)) return [];
+  if (child.type !== "option") return readOptions(child.props.children);
+  const text = Children.toArray(child.props.children).join("");
+  return [{ value: child.props.value ?? text, label: text, disabled: child.props.disabled }];
+});
+
+export function Select({ label, id, name, error, children, value, onChange, required, disabled, containerClass = "", className = "", placeholder, "aria-label": ariaLabel }) {
+  const options = readOptions(children);
   return (
     <div className={`ui-field ${containerClass}`}>
-      {label && <label htmlFor={id} className="ui-field-label">{label}</label>}
-      <select id={id} className={`ui-select ${error ? "ui-input-error" : ""} ${className}`} {...rest}>
-        {children}
-      </select>
+      <SelectMenu id={id} name={name} label={label} ariaLabel={ariaLabel} value={value} options={options} required={required} disabled={disabled} error={error}
+        placeholder={placeholder || options.find((o) => o.value === "")?.label || "Choose an option"} className={`is-plain ${className}`}
+        onChange={(next) => onChange?.({ target: { value: next, id, name } })} />
       {error && <p className="ui-field-error"><FaExclamationTriangle size={11} /> {error}</p>}
     </div>
   );

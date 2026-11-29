@@ -5,7 +5,7 @@ import {
 } from "lucide-react";
 import { apiForm, mediaUrl } from "../lib/api";
 import { useConfirm } from "./ConfirmDialog";
-import { Button, useToast } from "./UI";
+import { Button, useToast, Select } from "./UI";
 
 const TYPES = [
   ["heading", "Heading", Heading], ["paragraph", "Text", AlignLeft], ["image", "Picture", Image], ["gallery", "Picture gallery", Images],
@@ -75,9 +75,7 @@ const Field = ({ label, value, onChange, area, placeholder }) => {
 };
 
 const Choice = ({ label, value, onChange, options }) => (
-  <label className="ui-field"><span className="ui-field-label">{label}</span>
-    <select className="ui-select" value={value} onChange={(e) => onChange(e.target.value)}>{options.map(([v, name]) => <option key={v} value={v}>{name}</option>)}</select>
-  </label>
+  <Select label={label} value={value} onChange={(e) => onChange(e.target.value)}>{options.map(([v, name]) => <option key={v} value={v}>{name}</option>)}</Select>
 );
 
 function Fields({ block, set }) {

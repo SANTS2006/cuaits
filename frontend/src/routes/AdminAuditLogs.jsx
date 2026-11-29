@@ -67,8 +67,8 @@ export default function AdminAuditLogs() {
         <div className="col-6 col-md-2"><Select id="al-outcome" label="Result" value={filters.outcome} onChange={set("outcome")}>
           <option value="">All</option><option value="success">Successful</option><option value="failed">Failed</option>
         </Select></div>
-        <div className="col-6 col-lg-3 col-xxl-1"><Input id="al-from" label="From" type="date" value={filters.from} onChange={set("from")} /></div>
-        <div className="col-6 col-lg-3 col-xxl-1"><Input id="al-to" label="To" type="date" value={filters.to} onChange={set("to")} /></div>
+        <div className="col-6 col-lg-3"><Input id="al-from" label="From" type="date" value={filters.from} onChange={set("from")} /></div>
+        <div className="col-6 col-lg-3"><Input id="al-to" label="To" type="date" value={filters.to} onChange={set("to")} /></div>
       </div>
       {!result ? <PageLoader label="Loading audit logs…" /> : (
         <>

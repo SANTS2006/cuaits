@@ -1,3 +1,5 @@
+import { AnswerSummary, RegistrationRecord } from "../components/EventAnswers";
+import { answerText } from "../lib/answers";
 import { useLiveRefresh } from "../lib/live";
 import { getUser } from "../lib/session";
 import { FileDrop } from "../components/FileDrop";
@@ -73,9 +75,14 @@ export function FieldBuilder({ fields, onChange, types, allowToggle = false }) {
     next.splice(index + step, 0, item);
     onChange(next);
   };
+  const hasSignature = fields.some((f) => f.type === "signature");
   const add = () => {
-    if (!label.trim()) return;
-    onChange([...fields, { id: slug(label, fields.map((f) => f.id)), label: label.trim(), type, required: false, enabled: true, builtin: false, options: [] }]);
+    if (type === "signature" && hasSignature) return;
+    const name = label.trim() || (type === "signature" ? "Signature" : "");
+    if (!name) return;
+    // A signature starts as required, as on the membership form.
+    onChange([...fields, { id: slug(name, fields.map((f) => f.id)), label: name, type, required: type === "signature", enabled: true, builtin: false, options: [] }]);
+    setType("text");
     setLabel("");
   };
   return (
@@ -102,7 +109,7 @@ export function FieldBuilder({ fields, onChange, types, allowToggle = false }) {
       ))}
       <div className="field-add">
         <input className="ui-input" value={label} maxLength={120} aria-label="New field label" placeholder="Enter the new field label" onChange={(e) => setLabel(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }} />
-        <select className="ui-select" value={type} onChange={(e) => setType(e.target.value)} aria-label="New field type">{types.map((t) => <option key={t} value={t}>{t}</option>)}</select>
+        <Select aria-label="New field type" value={type} onChange={(e) => setType(e.target.value)} containerClass="field-add-type">{types.map((t) => <option key={t} value={t} disabled={t === "signature" && hasSignature}>{t === "signature" ? "signature (drawn)" : t}</option>)}</Select>
         <Button variant="outline" icon={<FaPlus />} onClick={add}>Add field</Button>
       </div>
     </div>
@@ -145,7 +152,7 @@ export function EventRegistrationEditor({ enabled, fields = [], onChange }) {
       {on && (
         <>
           <p className="ui-field-hint">Name, university email, student ID and phone are always collected. Add anything else you need.</p>
-          <FieldBuilder fields={fields} types={["text", "textarea", "number", "date", "phone", "email", "select"]} onChange={(next) => onChange(true, next)} />
+          <FieldBuilder fields={fields} types={["text", "textarea", "number", "date", "phone", "email", "select", "signature"]} onChange={(next) => onChange(true, next)} />
         </>
       )}
     </div>
@@ -155,18 +162,26 @@ export function EventRegistrationEditor({ enabled, fields = [], onChange }) {
 export function AdminEventDetail() {
   const { id } = useParams();
   const { loading, data, error } = useData(`/events/${id}/rsvps`);
+  const [viewing, setViewing] = useState(null);
   if (loading) return <PageLoader />;
   if (!data) return <EmptyState title="Event not found" description={error} />;
   const { event, rsvps } = data;
-  const answers = (r) => Object.values(r.answers || {}).map((a) => `${a.label}: ${a.value}`).join("; ");
+  const answers = (r) => answerText(r.answers);
   const columns = [["Full name", (r) => r.fullName], ["Email", (r) => r.email], ["Student ID", (r) => r.studentId], ["Phone", (r) => r.phone], ["Extra details", answers], ["Registered", (r) => when(r.rsvpedAt)]];
   return (
     <div>
       <PageHeader eyebrow="EVENT" title={event.title} description={`${when(event.startDate)} · ${event.location}`} action={<Link to="/admin/events" className="ui-btn ui-btn-outline ui-btn-md"><FaArrowLeft /> <span>All events</span></Link>} />
       <StatCards items={[["Registrations", rsvps.length], ["Capacity", event.capacity || "Unlimited"], ["Registration", event.registrationEnabled ? "Open" : "Off"]]} />
-      <DataTable columns={columns.map(([header, get]) => ({ header, cell: (r) => get(r) || "—" }))} rows={rsvps} name="event-registrations" title={`Registrations: ${event.title}`}
+      <DataTable columns={[
+        ...columns.map(([header, get]) => ({ header, cell: (r) => (header === "Extra details" ? <AnswerSummary answers={r.answers} /> : get(r) || "—") })),
+        { header: "", cell: (r) => <Button size="sm" variant="outline" onClick={() => setViewing(r)}>View</Button> },
+      ]} rows={rsvps} name="event-registrations" title={`Registrations: ${event.title}`}
         fields={[...columns.slice(0, 5).map(([label, get]) => field(label, get)), dated("Registered", (r) => r.rsvpedAt)]}
         empty={<EmptyState title="No registrations yet" description="Registrations appear here as people sign up." />} />
+      <Modal open={Boolean(viewing)} onClose={() => setViewing(null)} title="Registration details" size="lg">
+        {viewing && <RegistrationRecord printable title={event.title} answers={viewing.answers}
+          rows={[["Full name", viewing.fullName], ["Email", viewing.email], ["Student ID", viewing.studentId], ["Phone", viewing.phone], ["Registered", when(viewing.rsvpedAt)]]} />}
+      </Modal>
     </div>
   );
 }
