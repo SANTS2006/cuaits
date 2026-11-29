@@ -10,7 +10,7 @@ export const collections = [
   'admins', 'students', 'announcements', 'events', 'leadership', 'complaints', 'contactMessages',
   'memberships', 'subscribers', 'galleryImages', 'eventRsvps', 'products', 'orders', 'formFees',
   'verifiedStudents', 'emailCodes', 'passwordResets', 'notifications', 'contributions', 'records',
-  'formDefinitions', 'siteSettings', 'auditLogs', 'elections', 'votes', 'programs', 'emailChanges', 'payouts', 'payoutAccounts', 'blogs', 'pageContent', 'courses', 'pastPapers', 'communityRoom', 'communityKeys', 'communityMessages', 'communityFiles', 'communityBans', 'donations', 'pushSubscriptions', 'pushKeys', 'quizzes', 'idempotency', 'quizSettings', 'moneyEvents', 'revokedSessions', 'nominations', 'nominationSettings',
+  'formDefinitions', 'siteSettings', 'auditLogs', 'elections', 'votes', 'programs', 'emailChanges', 'payouts', 'payoutAccounts', 'blogs', 'pageContent', 'courses', 'pastPapers', 'communityRoom', 'communityKeys', 'communityMessages', 'communityFiles', 'communityBans', 'donations', 'pushSubscriptions', 'pushKeys', 'quizzes', 'idempotency', 'quizSettings', 'moneyEvents', 'revokedSessions', 'nominations', 'nominationSettings', 'articleLikes', 'articleComments', 'articleShares',
 ];
 
 /** Unique JSON fields per collection (case-insensitive; blank values are ignored). */
@@ -31,6 +31,7 @@ const uniqueFields = {
   nominationSettings: ['key'],
   nominations: ['key'], // one form for each student in an academic year
   revokedSessions: ['jti'],
+  articleLikes: ['key'], // one like for each person on an article
   courses: ['key'], // one course name for each program, semester, level and exam type
   votes: ['voterKey', 'accountKey'], // one vote per email, and per account, in each election
 };

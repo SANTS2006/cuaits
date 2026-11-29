@@ -2,7 +2,8 @@ import { useLiveRefresh } from "../lib/live";
 /** Blog articles and the website page builder. */
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowDown, ArrowLeft, ArrowUp, ExternalLink, Eye, Plus, Save, Send, SquarePen, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, ExternalLink, Eye, Heart, MessageCircle, Plus, Share2, Save, Send, SquarePen, Trash2, Users } from "lucide-react";
+import { ArticlePeople } from "../components/ArticlePeople";
 import { api, mediaUrl } from "../lib/api";
 import { BlockEditor, MediaInput, newId } from "../components/BlockEditor";
 import { BlockList } from "../components/Blocks";
@@ -19,6 +20,8 @@ export function AdminBlog() {
   const confirm = useConfirm();
   const navigate = useNavigate();
   const [items, setItems] = useState(null);
+  const [viewing, setViewing] = useState("");
+  const closeViewing = useCallback(() => setViewing(""), []);
   const load = useCallback(() => api("/blogs").then((x) => setItems(x.data)).catch((err) => { toast.error(err.message); setItems([]); }), [toast]);
   useEffect(() => { load(); }, [load]);
   useLiveRefresh(load);
@@ -33,16 +36,25 @@ export function AdminBlog() {
         action={<Button icon={<Plus size={16} />} onClick={() => navigate("/admin/blog/new")}>New article</Button>} />
       {!items ? <PageLoader /> : (
         <DataTable name="articles" rows={items}
-          fields={[{ label: "Title", get: (r) => r.title }, { label: "Author", filter: true, get: (r) => r.author }, { label: "Status", filter: true, get: (r) => (r.status === "published" ? "Published" : "Draft") }, { label: "Published", filter: "date", raw: (r) => r.publishedAt, get: (r) => when(r.publishedAt) }]}
+          fields={[{ label: "Title", get: (r) => r.title }, { label: "Author", filter: true, get: (r) => r.author }, { label: "Status", filter: true, get: (r) => (r.status === "published" ? "Published" : "Draft") }, { label: "Published", filter: "date", raw: (r) => r.publishedAt, get: (r) => when(r.publishedAt) }, { label: "Likes", get: (r) => r.engagement?.likes ?? 0 }, { label: "Comments", get: (r) => r.engagement?.comments ?? 0 }, { label: "Shares", get: (r) => r.engagement?.shares ?? 0 }]}
           columns={[
             { header: "Title", cell: (r) => <strong>{r.title}</strong> },
             { header: "Author", cell: (r) => r.author },
             { header: "Status", cell: (r) => <Badge variant={r.status === "published" ? "success" : "default"}>{r.status}</Badge> },
             { header: "Published", cell: (r) => when(r.publishedAt) },
+            { header: "Engagement", cell: (r) => (
+              <button type="button" className="chip engagement-counts" onClick={() => setViewing(r._id)} aria-label={`See who liked, commented on and shared ${r.title}`}>
+                <span title="Likes"><Heart size={14} aria-hidden="true" /> {r.engagement?.likes ?? 0}</span>
+                <span title="Comments"><MessageCircle size={14} aria-hidden="true" /> {r.engagement?.comments ?? 0}</span>
+                <span title="Shares"><Share2 size={14} aria-hidden="true" /> {r.engagement?.shares ?? 0}</span>
+                <span><Users size={14} aria-hidden="true" /> View people</span>
+              </button>
+            ) },
             { header: "", cell: (r) => <span className="row-actions"><Link className="icon-btn edit" to={`/admin/blog/${r._id}`} aria-label={`Edit ${r.title}`}><SquarePen size={17} /></Link><button type="button" className="icon-btn danger" onClick={() => remove(r)} aria-label={`Delete ${r.title}`}><Trash2 size={17} /></button></span> },
           ]}
           empty={<EmptyState title="No articles yet" description="Write the first one." />} />
       )}
+      {viewing && <ArticlePeople articleId={viewing} onClose={closeViewing} onChanged={load} />}
     </div>
   );
 }

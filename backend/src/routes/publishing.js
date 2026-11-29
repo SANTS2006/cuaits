@@ -6,6 +6,7 @@ import { auth, peekAdmin } from '../lib/session.js';
 import { handle, text, validate } from '../lib/validation.js';
 import { receiveFile, saveFile } from '../services/storage.js';
 import { notify } from '../services/notifications.js';
+import { engagementCounts, removeEngagement } from './engagement.js';
 
 export const PAGES = ['home', 'about', 'leadership', 'announcements', 'events', 'blog', 'shop', 'donate', 'contact', 'complaint-box', 'terms', 'privacy'];
 
@@ -58,7 +59,9 @@ export default function publishingRoutes() {
   router.get('/blogs', handle(async (req, res) => {
     const admin = await peekAdmin(req);
     const data = (await store.all('blogs')).filter((a) => admin || published(a)).sort(newest).map(summary);
-    res.json({ data });
+    if (!admin) return res.json({ data });
+    const totals = await engagementCounts();
+    return res.json({ data: data.map((a) => ({ ...a, engagement: totals[a._id] || { likes: 0, comments: 0, shares: 0 } })) });
   }));
   router.get('/blogs/:id', handle(async (req, res) => {
     const article = await store.get('blogs', req.params.id);
@@ -83,7 +86,11 @@ export default function publishingRoutes() {
     if (first) await announce(data, req.admin._id);
     return res.json({ data });
   }));
-  router.delete('/blogs/:id', auth, handle(async (req, res) => ((await store.remove('blogs', req.params.id)) ? res.status(204).end() : notFound(res))));
+  router.delete('/blogs/:id', auth, handle(async (req, res) => {
+    if (!(await store.remove('blogs', req.params.id))) return notFound(res);
+    await removeEngagement(req.params.id);
+    return res.status(204).end();
+  }));
 
   router.get('/page-content', handle(async (req, res) => {
     const admin = await peekAdmin(req);

@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, CalendarDays, Newspaper, Search, UserRound } fro
 import { api, mediaUrl } from "../lib/api";
 import { useSeo } from "../lib/seo";
 import { Animated, BlockList } from "../components/Blocks";
+import { ArticleEngagement } from "../components/ArticleEngagement";
 import { LoadingState, PageHero } from "./Public";
 
 const when = (value) => new Date(value).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
@@ -75,6 +76,7 @@ export function BlogArticle() {
             <BlockList blocks={article.blocks} />
           </article>
         )}
+        {article?._id === id && article.status === "published" && <ArticleEngagement key={id} article={article} />}
       </div>
     </main>
   );
