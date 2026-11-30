@@ -148,6 +148,7 @@ export function StudentMembership() {
   const [cardPayment, setCardPayment] = useState(null);
   const [payment, setPayment] = useState(null);
   const [registered, setRegistered] = useState(false);
+  const [invite, setInvite] = useState(null);
   const [cardIssued, setCardIssued] = useState(false);
   const [student, setStudent] = useState(readStudent());
   const [form, setForm] = useState(() => emptyForm(readStudent()));
@@ -162,7 +163,9 @@ export function StudentMembership() {
       api("/membership/config").catch(() => ({})),
       api("/student/membership"),
     ]);
-    setConfig((prev) => ({ ...prev, ...cfg }));
+    // The fees for this student, which are nothing when the executives sent them the form.
+    setConfig((prev) => ({ ...prev, ...cfg, fee: state.fee, idCardFee: state.idCardFee }));
+    setInvite(state.invite || null);
     setDefinition(state.form || null);
     setUnlockedByServer(Boolean(state.formUnlocked));
     setCardPayment(state.idCardPayment || null);
@@ -359,6 +362,7 @@ export function StudentMembership() {
         </div>
       ) : (
         <>
+        {invite && <div className="membership-invite no-print" role="status"><strong>CUAITS sent you this form.</strong> No payment is needed. Fill it in, preview it, then submit it for approval.</div>}
         {templated && filledSheet(sheetValues({ ...form }, definition, { photo: photoUrl || student?.photo || "" }), false, "Your registration form (fills in as you type below)")}
         <CuaitsPaperForm
           fields={definition?.fields}

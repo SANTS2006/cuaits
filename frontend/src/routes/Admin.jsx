@@ -19,6 +19,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Link, NavLink, Outlet, Navigate, useNavigate, useLocation } from "react-router-dom";
 import { FaBell, FaGlobe, FaWpforms, FaHandHoldingUsd, FaFolderOpen, FaBars, FaHome, FaBullhorn, FaCalendarAlt, FaUsers, FaExclamationTriangle, FaEnvelope, FaSignOutAlt, FaCog, FaEdit, FaTrash, FaEye, FaEyeSlash, FaLock, FaPlus, FaSearch, FaUserCog, FaArrowUp, FaArrowDown, FaMinus, FaUserPlus, FaInbox, FaTimes, FaSpinner, FaChevronRight, FaArrowRight, FaShoppingBag, FaBox, FaIdCard, FaPrint } from "../lib/icons";
 import { api, apiForm, mediaUrl } from "../lib/api";
+import { Send } from "lucide-react";
+import { SendFormDialog } from "../components/SendFormDialog";
 import { GoogleSignIn } from "../components/GoogleSignIn";
 import { MemberIdCard } from "../components/MemberIdCard";
 import { NotificationBell } from "../components/NotificationBell";
@@ -1070,11 +1072,13 @@ function PaymentConfirmModal({ open, row, kind, saving, onClose, onConfirm }) {
 const idCardStage = (row) => {
   if (row.memberNumber) return "sent";
   if (row.registrationCompletedAt) return "awaiting";
+  if (row.formInvite && !row.formPaidAt) return "invited";
   return "paid";
 };
 
 const idCardStageMeta = {
   paid: { label: "Paid", variant: "paid" },
+  invited: { label: "Form sent", variant: "in-review" },
   awaiting: { label: "Awaiting card", variant: "pending" },
   sent: { label: "Sent", variant: "success" },
 };
@@ -1110,6 +1114,7 @@ const CARD_FIELDS = [
   plain("Name", "fullName"), plain("Student ID", "studentId"), plain("Email", "email"), plain("Phone", "phone"),
   plain("Program", "programme", true), plain("Level", "level", true), plain("Sex", "sex", true),
   plain("Form receipt", "formReceipt"), plain("Member ID", "memberNumber"),
+  { label: "Sent free by", get: (r) => r.formInvite?.sentBy || "" },
   { label: "Card status", filter: true, get: (r) => idCardStageMeta[idCardStage(r)].label },
   dateField("Paid", "formPaidAt"), dateField("Registered", "registrationCompletedAt"),
 ];
@@ -1363,6 +1368,7 @@ export function AdminIdCards() {
   const counts = useMemo(() => ({
     all: items.length,
     paid: items.filter((row) => idCardStage(row) === "paid").length,
+    invited: items.filter((row) => idCardStage(row) === "invited").length,
     awaiting: items.filter((row) => idCardStage(row) === "awaiting").length,
     sent: items.filter((row) => idCardStage(row) === "sent").length,
   }), [items]);
@@ -1386,6 +1392,8 @@ export function AdminIdCards() {
 
   const setOfficialField = (name, value) => setOfficial((prev) => ({ ...prev, [name]: value }));
 
+  const [sending, setSending] = useState(false);
+  const closeSending = useCallback(() => setSending(false), []);
   const [expiring, setExpiring] = useState(null);
   const saveExpiry = async (event) => {
     event.preventDefault();
@@ -1426,13 +1434,15 @@ export function AdminIdCards() {
       <PageHeader
         eyebrow="MEMBERSHIP"
         title="CUAITS ID cards"
-        description="Paid students stay on this list after registration. Open a submitted form, complete FOR OFFICIAL USE ONLY, then generate the QR ID card."
+        description="Students who paid, or whom you sent the form, stay on this list. Open a submitted form, complete FOR OFFICIAL USE ONLY, then generate the QR ID card."
+        action={<Button icon={<Send size={16} />} onClick={() => setSending(true)}>Send form to students</Button>}
       />
       <div className="inbox-toolbar">
         <div className="inbox-filters">
           {[
             { id: "all", label: "All" },
             { id: "paid", label: "Paid" },
+            { id: "invited", label: "Form sent" },
             { id: "awaiting", label: "Awaiting card" },
             { id: "sent", label: "Sent" },
           ].map((s) => (
@@ -1449,7 +1459,7 @@ export function AdminIdCards() {
               { header: "Student", accessor: "fullName", width: "20%", cell: (r) => <>{r.fullName}<div className="text-muted" style={{ fontSize: 12 }}>{r.email}</div></> },
               { header: "Student ID", accessor: "studentId", width: "12%" },
               { header: "Programme", accessor: "programme", width: "16%", cell: (r) => r.programme ? `${r.programme}${r.level ? ` · Year ${r.level}` : ""}` : "—" },
-              { header: "Paid", accessor: "formPaidAt", width: "12%", cell: (r) => r.formPaidAt ? new Date(r.formPaidAt).toLocaleDateString() : (r.paymentConfirmed ? "Paid" : "—") },
+              { header: "Paid", accessor: "formPaidAt", width: "12%", cell: (r) => r.formPaidAt ? new Date(r.formPaidAt).toLocaleDateString() : (r.paymentConfirmed ? "Paid" : r.formInvite ? "Free" : "—") },
               { header: "Member ID", accessor: "memberNumber", width: "12%", cell: (r) => r.memberNumber || "—" },
               { header: "Status", minWidth: 110, cell: (r) => { const stage = idCardStageMeta[idCardStage(r)]; return <Badge variant={stage.variant}>{stage.label}</Badge>; } },
               {
@@ -1479,6 +1489,7 @@ export function AdminIdCards() {
           />
         </>
       )}
+      {sending && <SendFormDialog onClose={closeSending} onSent={load} />}
       <Modal open={Boolean(review)} title="Submitted membership form" onClose={() => setReview(null)} size="xl"
         footer={review && !review.memberNumber ? null : (review ? <Button variant="outline" onClick={() => { setPreview(review); setReview(null); }}>View ID card</Button> : null)}
       >

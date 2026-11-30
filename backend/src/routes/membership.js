@@ -12,6 +12,7 @@ import { cancelCheckout, cancelPending, markPaid, syncCheckout } from '../servic
 import { acceptUpload, commitUpload } from '../services/storage.js';
 import { PROGRAM_MESSAGE, activePrograms, getForm, saveCardExpiry } from '../services/definitions.js';
 import { notify } from '../services/notifications.js';
+import { memberRecordFor } from '../lib/memberRecord.js';
 import { DEPARTMENT, FACULTY, academicYearFor, latestFormFee, nextMemberNumber, publicMemberView, registrationCard, studentView, withPayerProfile } from '../lib/members.js';
 
 const PURPOSES = { membership: 'membership', 'id-card': 'idCard' };
@@ -101,10 +102,13 @@ export default function membershipRoutes() {
 
   router.get('/student/membership', memberAuth, handle(async (req, res) => {
     const payment = await latestFormFee(req.student._id);
-    const fee = await feeFor('membership');
+    // A student the executives sent the form to pays neither the form fee nor the ID card fee.
+    const free = Boolean(req.student.formInvite);
+    const fee = free ? 0 : await feeFor('membership');
     res.json({
       student: studentView(req.student), payment, fee,
-      idCardFee: await feeFor('idCard'),
+      invite: free ? { sentAt: req.student.formInvite.sentAt } : null,
+      idCardFee: free ? 0 : await feeFor('idCard'),
       idCardPayment: await latestFormFee(req.student._id, 'idCard'),
       form: await getForm('membership'),
       formUnlocked: fee === 0 || payment?.status === 'paid',
@@ -118,7 +122,7 @@ export default function membershipRoutes() {
     const registered = Boolean(req.student.memberNumber || req.student.registrationCompletedAt);
     if (purpose === 'membership' && registered) return res.status(409).json({ message: 'You already completed CUAITS registration.' });
     if (purpose === 'idCard' && !registered) return res.status(400).json({ message: 'Complete the registration form first.' });
-    const amount = await feeFor(purpose);
+    const amount = req.student.formInvite ? 0 : await feeFor(purpose);
     if (amount <= 0) return res.status(400).json({ message: 'No payment is needed.' });
     let fee = await latestFormFee(req.student._id, purpose);
     if (fee?.status === 'pending') fee = await syncCheckout('formFees', fee); // Never start a second charge blindly.
@@ -178,7 +182,7 @@ export default function membershipRoutes() {
     if (req.student.memberNumber || req.student.registrationCompletedAt) return res.status(409).json({ message: 'You already completed CUAITS registration.' });
     req.membershipForm = await getForm('membership');
     req.payment = await latestFormFee(req.student._id);
-    if (Number(req.membershipForm.price) > 0 && req.payment?.status !== 'paid') return res.status(403).json({ message: 'Pay the registration form fee before registering.' });
+    if (!req.student.formInvite && Number(req.membershipForm.price) > 0 && req.payment?.status !== 'paid') return res.status(403).json({ message: 'Pay the registration form fee before registering.' });
     next();
   });
   router.post('/student/membership/register', memberAuth, payLimit, requireUnlocked, acceptUpload('members', 'photo'),
@@ -236,14 +240,41 @@ export default function membershipRoutes() {
     const fees = (await store.all('formFees')).filter((f) => (f.purpose || 'membership') === 'membership' && f.status === 'paid');
     const paid = new Map(fees.map((f) => [f.studentRef, f]));
     const data = (await store.all('students'))
-      .filter((s) => s.registrationCompletedAt || s.memberNumber || paid.has(s._id))
+      .filter((s) => s.registrationCompletedAt || s.memberNumber || paid.has(s._id) || s.formInvite)
       .map((s) => ({
-        ...studentView(s), customFields: s.customFields || {},
+        ...studentView(s), customFields: s.customFields || {}, formInvite: s.formInvite || null,
         paymentConfirmed: paid.has(s._id) || Boolean(s.formFeeRef),
         formReceipt: paid.get(s._id)?.receipt || '', formPaidAt: paid.get(s._id)?.paidAt || null,
       }))
       .sort((a, b) => new Date(b.cardIssuedAt || b.registrationCompletedAt || b.formPaidAt || 0) - new Date(a.cardIssuedAt || a.registrationCompletedAt || a.formPaidAt || 0));
     res.json({ data });
+  }));
+
+  /** Sends the registration form, free of charge, to students the executives choose. */
+  router.post('/members/send-form', auth, validate(z.object({
+    studentIds: z.array(z.string().min(1).max(80)).min(1, 'Choose at least one student.').max(500, 'Send to at most 500 students at a time.'),
+  })), handle(async (req, res) => {
+    const invite = { sentAt: new Date().toISOString(), sentBy: req.admin.name || req.admin.email };
+    const sent = [];
+    let skipped = 0;
+    const send = async (id) => {
+      let student = await store.get('students', id);
+      if (!student) {
+        // An executive who has never opened Membership has no student record yet.
+        const admin = await store.get('admins', id);
+        if (admin) student = await memberRecordFor(admin);
+      }
+      if (!student || student.memberNumber || student.registrationCompletedAt) { skipped += 1; return; }
+      await store.update('students', student._id, { formInvite: invite });
+      sent.push(student._id);
+    };
+    const ids = [...new Set(req.body.studentIds)];
+    // A few at a time, so a long list is quick without crowding the database.
+    for (let index = 0; index < ids.length; index += 10) await Promise.all(ids.slice(index, index + 10).map(send));
+    if (sent.length) {
+      await notify({ audience: 'selected', recipients: sent, type: 'id-card', title: 'Your CUAITS membership form is ready', body: 'CUAITS has sent you the membership registration form. No payment is needed. Open your membership page to fill, preview and submit it.', href: '/dashboard/membership', email: true });
+    }
+    res.json({ sent: sent.length, skipped });
   }));
 
   const shortText = (max) => z.string().trim().max(max).optional();
@@ -254,7 +285,7 @@ export default function membershipRoutes() {
     const student = await store.get('students', req.params.id);
     if (!student) return res.status(404).json({ message: 'Student not found.' });
     if (!student.registrationCompletedAt && !student.memberNumber) return res.status(400).json({ message: 'This student has not completed the registration form yet.' });
-    if (!student.memberNumber && await feeFor('idCard') > 0 && (await latestFormFee(student._id, 'idCard'))?.status !== 'paid') {
+    if (!student.memberNumber && !student.formInvite && await feeFor('idCard') > 0 && (await latestFormFee(student._id, 'idCard'))?.status !== 'paid') {
       return res.status(403).json({ message: 'This student has not paid the ID card fee.' });
     }
     const official = {

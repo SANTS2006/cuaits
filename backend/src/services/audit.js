@@ -60,6 +60,7 @@ const RULES = [
   ['POST', /^\/nominations\/[^/]+\/invite$/, 'nomination', 'Sent an interview invitation'],
   ['POST', /^\/nominations\/[^/]+\/decision$/, 'nomination', 'Decided a presidential nomination'],
   ['POST', /^\/nominations\/[^/]+\/resend$/, 'nomination', 'Sent a nomination message again'],
+  ['POST', /^\/members\/send-form$/, 'membership', 'Sent the membership form to students'],
   ['PUT', /^\/quiz-payments\/price$/, 'payment', 'Changed the quiz price'],
   ['PUT', /^\/blogs\/[^/]+\/like$/, 'content', 'Liked or unliked an article'],
   ['POST', /^\/blogs\/[^/]+\/comments$/, 'content', 'Commented or replied on an article'],

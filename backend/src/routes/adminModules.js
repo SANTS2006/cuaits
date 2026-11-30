@@ -115,7 +115,7 @@ export default function adminModuleRoutes({ studentView }) {
     const data = [
       ...students.map((s) => ({
         ...studentView(s), createdAt: s.createdAt, authProvider: s.authProvider || 'password', accountRole: roleName(adminOf.get(s.email)),
-        emailVerifiedAt: s.emailVerifiedAt || null, termsAcceptedAt: s.termsAcceptedAt || null, customFields: s.customFields || {},
+        formInvite: s.formInvite || null, emailVerifiedAt: s.emailVerifiedAt || null, termsAcceptedAt: s.termsAcceptedAt || null, customFields: s.customFields || {},
       })),
       // Executives without a separate student record are listed too.
       ...admins.filter((a) => !studentEmails.has(a.email)).map((a) => ({

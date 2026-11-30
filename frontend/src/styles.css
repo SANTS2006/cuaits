@@ -1231,3 +1231,7 @@ body { overflow-wrap: break-word; }
 .registration-record dt { font-size: 0.74rem; font-weight: 700; color: var(--text-secondary); }
 .registration-record dd { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 @media print { #print-root .registration-record-sheet, #print-root .registration-record-sheet * { color: #111 !important; } }
+
+/* The membership form sent to chosen students */
+.membership-invite { margin-bottom: 14px; padding: 14px 16px; border: 1px solid var(--primary-600); border-radius: 14px; background: var(--surface); color: var(--text-primary); }
+.send-form-tools { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin: 10px 0 6px; }
