@@ -112,10 +112,11 @@ export default function adminModuleRoutes({ studentView }) {
     const adminOf = new Map(admins.map((a) => [a.email, a]));
     const students = await store.all('students');
     const studentEmails = new Set(students.map((s) => s.email));
+    const paidForm = new Set((await store.all('formFees')).filter((f) => (f.purpose || 'membership') === 'membership' && f.status === 'paid').map((f) => f.studentRef));
     const data = [
       ...students.map((s) => ({
         ...studentView(s), createdAt: s.createdAt, authProvider: s.authProvider || 'password', accountRole: roleName(adminOf.get(s.email)),
-        formInvite: s.formInvite || null, emailVerifiedAt: s.emailVerifiedAt || null, termsAcceptedAt: s.termsAcceptedAt || null, customFields: s.customFields || {},
+        formInvite: s.formInvite || null, formPaid: paidForm.has(s._id), emailVerifiedAt: s.emailVerifiedAt || null, termsAcceptedAt: s.termsAcceptedAt || null, customFields: s.customFields || {},
       })),
       // Executives without a separate student record are listed too.
       ...admins.filter((a) => !studentEmails.has(a.email)).map((a) => ({

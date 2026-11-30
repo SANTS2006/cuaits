@@ -91,6 +91,14 @@ const numbered = (save) => {
   return task;
 };
 
+// One send at a time, so two executives sending together cannot send anyone the form twice.
+let sendQueue = Promise.resolve();
+const oneSendAtATime = (run) => {
+  const task = sendQueue.then(run);
+  sendQueue = task.catch(() => {});
+  return task;
+};
+
 export default function membershipRoutes() {
   const router = Router();
   const payLimit = perPerson(30);
@@ -250,10 +258,11 @@ export default function membershipRoutes() {
     res.json({ data });
   }));
 
-  /** Sends the registration form, free of charge, to students the executives choose. */
+  /** Sends the registration form, free of charge, to students the executives choose. Each student receives it once, and never after paying. */
   router.post('/members/send-form', auth, validate(z.object({
     studentIds: z.array(z.string().min(1).max(80)).min(1, 'Choose at least one student.').max(500, 'Send to at most 500 students at a time.'),
-  })), handle(async (req, res) => {
+  })), handle((req, res) => oneSendAtATime(async () => {
+    const paid = new Set((await store.all('formFees')).filter((f) => (f.purpose || 'membership') === 'membership' && f.status === 'paid').map((f) => f.studentRef));
     const invite = { sentAt: new Date().toISOString(), sentBy: req.admin.name || req.admin.email };
     const sent = [];
     let skipped = 0;
@@ -264,7 +273,7 @@ export default function membershipRoutes() {
         const admin = await store.get('admins', id);
         if (admin) student = await memberRecordFor(admin);
       }
-      if (!student || student.memberNumber || student.registrationCompletedAt) { skipped += 1; return; }
+      if (!student || student.formInvite || paid.has(student._id) || student.memberNumber || student.registrationCompletedAt) { skipped += 1; return; }
       await store.update('students', student._id, { formInvite: invite });
       sent.push(student._id);
     };
@@ -275,7 +284,7 @@ export default function membershipRoutes() {
       await notify({ audience: 'selected', recipients: sent, type: 'id-card', title: 'Your CUAITS membership form is ready', body: 'CUAITS has sent you the membership registration form. No payment is needed. Open your membership page to fill, preview and submit it.', href: '/dashboard/membership', email: true });
     }
     res.json({ sent: sent.length, skipped });
-  }));
+  })));
 
   const shortText = (max) => z.string().trim().max(max).optional();
   router.post('/members/:id/issue-card', auth, validate(z.object({
