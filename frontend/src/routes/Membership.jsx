@@ -136,6 +136,20 @@ function PaperTicks({ label, name, value, options, onChange, required, disabled 
   );
 }
 
+const MEMBER_POSITIONS = ["Member", "President", "Vice President", "Secretary General", "Assistant Secretary General", "Financial Secretary", "Treasurer", "Public Relations Officer", "Organising Secretary", "Class Representative"];
+const OTHER_POSITION = "Other (type it)";
+
+/** The member's position, printed on their ID card: chosen from the list or typed. */
+function MemberPosition({ value, onChange }) {
+  const typed = !MEMBER_POSITIONS.includes(value);
+  return (
+    <div className="member-position">
+      <SelectMenu label="Member’s position (printed on the ID card)" required value={typed ? OTHER_POSITION : value} options={[...MEMBER_POSITIONS, OTHER_POSITION]} onChange={(next) => onChange(next === OTHER_POSITION ? "" : next)} />
+      {typed && <PaperLine label="Type the member’s position" required maxLength={80} value={value} onChange={(e) => onChange(e.target.value)} />}
+    </div>
+  );
+}
+
 export function StudentMembership() {
   const toast = useToast();
   const [params] = useSearchParams();
@@ -528,9 +542,10 @@ function CuaitsPaperForm({
 
       <div className="paper-official">
         <h3>FOR OFFICIAL USE ONLY</h3>
+        {officialEditable && <MemberPosition value={official.memberPosition || ""} onChange={(value) => onOfficial?.("memberPosition", value)} />}
         <PaperLine label="Membership Number" readOnly={!officialEditable} value={official.memberNumber} onChange={setOfficial("memberNumber")} />
         <PaperLine label="Approved By" readOnly={!officialEditable} required={officialEditable} value={official.approvedBy} onChange={setOfficial("approvedBy")} />
-        <PaperLine label="Position" readOnly={!officialEditable} required={officialEditable} value={official.position} onChange={setOfficial("position")} />
+        <PaperLine label="Approver’s Position" readOnly={!officialEditable} required={officialEditable} value={official.position} onChange={setOfficial("position")} />
         <SignaturePad label="Signature" required={officialEditable} readOnly={!officialEditable} value={official.signature} onChange={(value) => onOfficial?.("signature", value)} />
         <PaperLine label="Date" type="date" readOnly={!officialEditable} required={officialEditable} value={official.date} onChange={setOfficial("date")} />
       </div>

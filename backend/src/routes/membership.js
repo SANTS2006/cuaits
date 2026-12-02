@@ -288,7 +288,7 @@ export default function membershipRoutes() {
 
   const shortText = (max) => z.string().trim().max(max).optional();
   router.post('/members/:id/issue-card', auth, validate(z.object({
-    approvedBy: shortText(120), position: shortText(80), signature: signature.optional(), date: shortText(20), memberNumber: shortText(40),
+    approvedBy: shortText(120), position: shortText(80), memberPosition: shortText(80), signature: signature.optional(), date: shortText(20), memberNumber: shortText(40),
     expiryDate: z.union([z.literal(''), z.iso.date()]).optional(),
   })), handle(async (req, res) => {
     const student = await store.get('students', req.params.id);
@@ -310,12 +310,14 @@ export default function membershipRoutes() {
     if (await store.find('students', (s) => s._id !== student._id && String(s.memberNumber || '').toUpperCase() === memberNumber)) {
       return res.status(409).json({ message: 'That membership number is already assigned.' });
     }
+    // The member's own position goes on the card; `official.position` is that of the person approving.
+    const position = req.body.memberPosition || student.idCard?.position || student.position || 'Member';
     const now = new Date().toISOString();
     const issued = await store.update('students', student._id, {
-      memberNumber, position: official.position, membershipStatus: 'active',
+      memberNumber, position, membershipStatus: 'active',
       officialApprovedBy: official.approvedBy, officialPosition: official.position, officialSignature: official.signature, officialDate: official.date,
       cardIssuedAt: student.cardIssuedAt || now, cardSentAt: now, cardIssuedBy: req.admin.name || req.admin.email,
-      idCard: { ...card, position: official.position, memberNumber, ...(req.body.expiryDate !== undefined ? { expiryDate: req.body.expiryDate } : {}) },
+      idCard: { ...card, position, memberNumber, ...(req.body.expiryDate !== undefined ? { expiryDate: req.body.expiryDate } : {}) },
     });
     await notify({ audience: 'selected', recipients: [issued._id], type: 'id-card', title: 'Your CUAITS ID card is ready', body: `Membership number ${memberNumber}.`, href: '/dashboard/membership', refId: issued._id, email: true });
     res.json({ student: studentView(issued), sent: true });

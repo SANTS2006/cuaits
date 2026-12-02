@@ -1235,3 +1235,4 @@ body { overflow-wrap: break-word; }
 /* The membership form sent to chosen students */
 .membership-invite { margin-bottom: 14px; padding: 14px 16px; border: 1px solid var(--primary-600); border-radius: 14px; background: var(--surface); color: var(--text-primary); }
 .send-form-tools { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin: 10px 0 6px; }
+.member-position { display: grid; gap: 10px; margin-bottom: 12px; }

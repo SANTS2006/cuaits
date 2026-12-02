@@ -1349,7 +1349,7 @@ export function AdminIdCards() {
   const [saving, setSaving] = useState("");
   const [review, setReview] = useState(null);
   const [preview, setPreview] = useState(null);
-  const [official, setOfficial] = useState({ memberNumber: "", approvedBy: "", position: "", signature: "", date: "" });
+  const [official, setOfficial] = useState({ memberNumber: "", approvedBy: "", position: "", memberPosition: "", signature: "", date: "" });
   const [membershipForm, setMembershipForm] = useState(null);
   useEffect(() => { api("/forms/membership").then((x) => setMembershipForm(x.data)).catch(() => {}); }, []);
 
@@ -1384,6 +1384,7 @@ export function AdminIdCards() {
       memberNumber: row.memberNumber || row.officialUse?.memberNumber || "",
       approvedBy: row.officialUse?.approvedBy || approvedBy,
       position: row.officialUse?.position || "",
+      memberPosition: row.position || "Member",
       signature: isDrawnSignature(row.officialUse?.signature) ? row.officialUse.signature : "",
       date: row.officialUse?.date || "",
     });
@@ -1495,7 +1496,7 @@ export function AdminIdCards() {
       >
         {review && hasTemplate(membershipForm) ? (
           <div className="mb-3">
-            <TemplateSheet template={membershipForm.template} values={sheetValues(review, membershipForm, { approvedBy: official.approvedBy, officialPosition: official.position, officialSignature: official.signature, officialDate: official.date })} actions filename={`cuaits-registration-${review.studentId || "form"}`} />
+            <TemplateSheet template={membershipForm.template} values={sheetValues(review, membershipForm, { approvedBy: official.approvedBy, officialPosition: official.position, officialSignature: official.signature, officialDate: official.date, ...(review.memberNumber ? {} : { position: official.memberPosition }) })} actions filename={`cuaits-registration-${review.studentId || "form"}`} />
           </div>
         ) : null}
         {review && !hasTemplate(membershipForm) ? (
